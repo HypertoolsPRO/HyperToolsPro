@@ -368,6 +368,10 @@ final class NetSpeedHook {
         if (c == null || !c.netEnabled) {
             return;
         }
+        if (!numberChanged && c.netStyle == 2) {
+            // 双行样式完全由网速数值驱动，单位 TextView 的变化无需再次排版。
+            return;
+        }
         android.view.View v = lastView.get();
         if (v == null) {
             return;
