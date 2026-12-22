@@ -27,3 +27,7 @@ The legacy status-bar / combined-status integration includes code derived from [
 ## 状态栏与手势栏（legacy engine）与 HyperBar
 
 The merged module contains the legacy status-bar / gesture-bar engine, status-icon integration and Web/Compose bridge from "状态栏与手势栏" 2.5.6. The capsule / moon-arc / iOS 26 status-icon appearance comes from [HyperBar](https://github.com/linainailiao-dev/HyperBar) by linainailiao-dev and contributors (GPL-3.0). See [HYPERBAR_LICENSE.txt](HYPERBAR_LICENSE.txt) and [the bundled asset](android/app/src/main/assets/HYPERBAR_LICENSE.txt).
+
+## Screen recorder frame pacing and 120fps option
+
+The frame pacing and high-frame-rate option for the Xiaomi screen recorder are based on the approach of [FluffyDiscord/miui-screen-recorder-fps-unlock](https://github.com/FluffyDiscord/miui-screen-recorder-fps-unlock) by FluffyDiscord and contributors, licensed under GPL-3.0. That project documents the stock recorder's fixed render timer and SurfaceTexture timestamp issues. This module adapts the approach at runtime through LSPosed hooks while keeping its existing recording-island integration.

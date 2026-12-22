@@ -92,6 +92,10 @@ private val referenceProjects = listOf(
         url = "https://github.com/ReChronoRain/HyperCeiler",
     ),
     ReferenceProject(
+        name = "MIUI Screen Recorder FPS Unlock",
+        url = "https://github.com/FluffyDiscord/miui-screen-recorder-fps-unlock",
+    ),
+    ReferenceProject(
         name = "AndroidX Graphics Shapes",
         url = "https://github.com/androidx/androidx/tree/androidx-main/graphics/graphics-shapes",
     ),

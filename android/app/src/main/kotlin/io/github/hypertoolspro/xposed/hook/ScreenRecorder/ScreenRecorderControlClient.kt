@@ -249,6 +249,8 @@ internal object MediaMuxerPauseGate {
     private var paused = false
     private var pausedAtMicros = 0L
     private var totalPausedMicros = 0L
+    /** True once a pause happened in this recording; only then are per-sample edits needed. */
+    @Volatile private var rewriteSamples = false
 
     @Synchronized
     fun onStarted(muxer: MediaMuxer) {
@@ -281,6 +283,7 @@ internal object MediaMuxerPauseGate {
         if (activeMuxers.isEmpty() || paused) return false
         paused = true
         pausedAtMicros = elapsedRealtimeMicros()
+        rewriteSamples = true
         return true
     }
 
@@ -291,6 +294,7 @@ internal object MediaMuxerPauseGate {
         totalPausedMicros += (now - pausedAtMicros).coerceAtLeast(0L)
         paused = false
         pausedAtMicros = 0L
+        rewriteSamples = true
         activeMuxers.forEach { muxer ->
             if (videoTrackIndexes.containsKey(muxer)) {
                 awaitingVideoKeyframes += muxer
@@ -345,9 +349,12 @@ internal object MediaMuxerPauseGate {
         paused = false
         pausedAtMicros = 0L
         totalPausedMicros = 0L
+        rewriteSamples = false
         awaitingVideoKeyframes.clear()
         syncWaitStartedMicros.clear()
     }
+
+    fun needsSampleProcessing(): Boolean = rewriteSamples
 
     private fun elapsedRealtimeMicros(): Long = SystemClock.elapsedRealtimeNanos() / 1_000L
 }

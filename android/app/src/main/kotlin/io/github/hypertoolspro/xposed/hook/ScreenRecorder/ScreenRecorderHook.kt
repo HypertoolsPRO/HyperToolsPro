@@ -83,6 +83,16 @@ object ScreenRecorderHook : BaseHook() {
         module.profiledHook("IslandGate", attach).intercept { chain ->
             val result = chain.proceed()
             val context = chain.args.firstOrNull() as? Context ?: return@intercept result
+            runCatching {
+                ScreenRecorderFramePacing.install(module, classLoader, context)
+            }.onFailure {
+                logError(module, "frame pacing init failed: ${it.message}")
+            }
+            runCatching {
+                ScreenRecorderFrameRateUnlock.install(module, classLoader, context)
+            }.onFailure {
+                logError(module, "frame-rate unlock init failed: ${it.message}")
+            }
             ScreenRecorderControlClient.initialize(context) { command, extras ->
                 handleControlCommand(context, command, extras, module)
             }
@@ -734,6 +744,9 @@ object ScreenRecorderHook : BaseHook() {
             MediaCodec.BufferInfo::class.java,
         )
         module.profiledHook("IslandGate", writeSampleData).intercept { chain ->
+            // Normal recordings never need per-sample timestamp work. Avoid the
+            // synchronized pause-gate work for every 90/120fps frame.
+            if (!MediaMuxerPauseGate.needsSampleProcessing()) return@intercept chain.proceed()
             val muxer = chain.thisObject as? MediaMuxer ?: return@intercept chain.proceed()
             val info = chain.args.getOrNull(2) as? MediaCodec.BufferInfo
                 ?: return@intercept chain.proceed()
