@@ -1,10 +1,5 @@
 package io.github.hypertoolspro.pet
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
 import android.icu.util.Calendar as IcuCalendar
 import android.icu.util.ChineseCalendar
 import java.time.DayOfWeek
@@ -15,23 +10,22 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.floor
 
+/** Localized labels for the widget's native calendar row. */
+internal data class PetWidgetCalendarContent(
+    val yearMonth: String,
+    val weekdayLabels: List<String>,
+    val dayNumbers: List<String>,
+    val todayIndex: Int,
+    val label: String,
+    val description: String,
+)
+
 /**
- * Draws the Xiaomi-style calendar strip as one bitmap. Keeping it a single
- * RemoteViews child avoids 20+ extra TextViews in the home widget while still
- * allowing the current day to be highlighted.
+ * Supplies the calendar text for the widget. The card is built from real
+ * TextViews so its letterforms keep their proportions while the widget width
+ * changes; a scaled bitmap stretched the glyphs at 3x2.
  */
 internal object PetWidgetCalendarRenderer {
-    private const val WIDTH = 420
-    private const val HEIGHT = 192
-    private const val SCALE = 3f
-
-    private const val COLOR_YEAR = 0xFFD6DFEA.toInt()
-    private const val COLOR_LABEL = 0xFFA9B8CA.toInt()
-    private const val COLOR_WEEKDAY = 0xFF9FAFC4.toInt()
-    private const val COLOR_DATE = 0xFFC9D4E2.toInt()
-    private const val COLOR_TODAY = 0xFFFFFFFF.toInt()
-    private const val COLOR_TODAY_BG = 0xFF4C78C2.toInt()
-
     private val chineseWeekdays = listOf("一", "二", "三", "四", "五", "六", "日")
     private val chineseMonths = listOf(
         "正月", "二月", "三月", "四月", "五月", "六月",
@@ -60,51 +54,6 @@ internal object PetWidgetCalendarRenderer {
         SolarTerm(12, "大雪", 7.9), SolarTerm(12, "冬至", 22.6),
     )
 
-    private data class CachedCalendar(val key: String, val bitmap: Bitmap)
-    private data class CachedDescription(val key: String, val text: String)
-
-    @Volatile
-    private var cached: CachedCalendar? = null
-
-    @Volatile
-    private var cachedDescription: CachedDescription? = null
-
-    @Synchronized
-    fun clear() {
-        cached = null
-        cachedDescription = null
-    }
-
-    @Suppress("DEPRECATION")
-    @Synchronized
-    fun get(): Bitmap? {
-        val today = LocalDate.now()
-        val locale = Locale.getDefault()
-        val key = "${today.toEpochDay()}:${locale.toLanguageTag()}"
-        cached?.takeIf { it.key == key }?.let { return it.bitmap }
-        val bitmap = runCatching { render(today, locale) }.getOrNull() ?: return null
-        cached = CachedCalendar(key, bitmap)
-        return bitmap
-    }
-
-    fun description(): String {
-        val today = LocalDate.now()
-        val locale = Locale.getDefault()
-        val key = "${today.toEpochDay()}:${locale.toLanguageTag()}"
-        cachedDescription?.takeIf { it.key == key }?.let { return it.text }
-        val view = weekView(today, locale)
-        val range = "${view.week.first().monthValue}/${view.week.first().dayOfMonth} - " +
-            "${view.week.last().monthValue}/${view.week.last().dayOfMonth}"
-        val text = buildList {
-            add(view.yearMonth)
-            add(range)
-            add("今天 ${view.today.monthValue}/${view.today.dayOfMonth}")
-            if (view.label.isNotBlank()) add(view.label)
-        }.joinToString(" · ")
-        cachedDescription = CachedDescription(key, text)
-        return text
-    }
-
     private data class WeekView(
         val yearMonth: String,
         val week: List<LocalDate>,
@@ -112,6 +61,45 @@ internal object PetWidgetCalendarRenderer {
         val weekdayLabels: List<String>,
         val label: String,
     )
+
+    private data class CachedContent(val key: String, val content: PetWidgetCalendarContent)
+
+    @Volatile
+    private var cached: CachedContent? = null
+
+    @Synchronized
+    fun clear() {
+        cached = null
+    }
+
+    @Synchronized
+    fun content(): PetWidgetCalendarContent {
+        val today = LocalDate.now()
+        val locale = Locale.getDefault()
+        val key = "${today.toEpochDay()}:${locale.toLanguageTag()}"
+        cached?.takeIf { it.key == key }?.let { return it.content }
+        val view = weekView(today, locale)
+        val range = "${view.week.first().monthValue}/${view.week.first().dayOfMonth} - " +
+            "${view.week.last().monthValue}/${view.week.last().dayOfMonth}"
+        val description = buildList {
+            add(view.yearMonth)
+            add(range)
+            add("今天 ${view.today.monthValue}/${view.today.dayOfMonth}")
+            if (view.label.isNotBlank()) add(view.label)
+        }.joinToString(" · ")
+        val content = PetWidgetCalendarContent(
+            yearMonth = view.yearMonth,
+            weekdayLabels = view.weekdayLabels,
+            dayNumbers = view.week.map { it.dayOfMonth.toString() },
+            todayIndex = view.week.indexOf(view.today),
+            label = view.label,
+            description = description,
+        )
+        cached = CachedContent(key, content)
+        return content
+    }
+
+    fun description(): String = content().description
 
     private fun weekView(today: LocalDate, locale: Locale): WeekView {
         val start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -135,72 +123,6 @@ internal object PetWidgetCalendarRenderer {
             weekdayLabels = labels,
             label = label,
         )
-    }
-
-    @Suppress("DEPRECATION")
-    private fun render(today: LocalDate, locale: Locale): Bitmap {
-        val view = weekView(today, locale)
-        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_4444)
-        val canvas = Canvas(bitmap)
-        val scale = SCALE
-
-        fun px(dp: Float): Float = dp * scale
-
-        val regular = Typeface.create("sans-serif", Typeface.NORMAL)
-        val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isSubpixelText = true }
-
-        paint.typeface = medium
-        paint.textSize = px(11f)
-        paint.color = COLOR_YEAR
-        paint.textAlign = Paint.Align.LEFT
-        canvas.drawText(view.yearMonth, px(8f), px(18f), paint)
-
-        if (view.label.isNotBlank()) {
-            paint.typeface = regular
-            paint.textSize = px(8.5f)
-            paint.color = COLOR_LABEL
-            paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText(view.label, px(WIDTH / SCALE - 8f), px(18f), paint)
-        }
-
-        val contentWidth = 140f - 16f
-        val columnWidth = contentWidth / 7f
-        val labelPaint = Paint(paint).apply {
-            typeface = regular
-            textSize = px(8.5f)
-            color = COLOR_WEEKDAY
-            textAlign = Paint.Align.CENTER
-        }
-        for (index in view.week.indices) {
-            val centerX = px(8f + columnWidth * (index + 0.5f))
-            canvas.drawText(view.weekdayLabels.getOrElse(index) { "" }, centerX, px(33f), labelPaint)
-        }
-
-        val todayIndex = view.week.indexOf(today)
-        if (todayIndex >= 0) {
-            val centerX = px(8f + columnWidth * (todayIndex + 0.5f))
-            paint.color = COLOR_TODAY_BG
-            paint.style = Paint.Style.FILL
-            canvas.drawRoundRect(
-                RectF(centerX - px(9f), px(37f), centerX + px(9f), px(60f)),
-                px(6f),
-                px(6f),
-                paint,
-            )
-        }
-
-        val datePaint = Paint(paint).apply {
-            typeface = medium
-            textSize = px(12f)
-            textAlign = Paint.Align.CENTER
-        }
-        for (index in view.week.indices) {
-            val centerX = px(8f + columnWidth * (index + 0.5f))
-            datePaint.color = if (index == todayIndex) COLOR_TODAY else COLOR_DATE
-            canvas.drawText(view.week[index].dayOfMonth.toString(), centerX, px(54f), datePaint)
-        }
-        return bitmap
     }
 
     private fun solarTerm(date: LocalDate): String? {

@@ -19,7 +19,7 @@ internal object PetWidgetFrameCache {
         val frames: List<Bitmap>,
     )
 
-    private const val FRAME_SIZE = 72
+    private const val FRAME_SIZE = 80
 
     @Volatile
     private var entry: Entry? = null
@@ -47,6 +47,7 @@ internal object PetWidgetFrameCache {
                     frame.elapsedMs,
                     size = FRAME_SIZE,
                     config = Bitmap.Config.ARGB_4444,
+                    fill = true,
                 )
             }
         }.getOrElse { emptyList() }

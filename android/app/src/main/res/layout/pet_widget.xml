@@ -25,7 +25,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:contentDescription="@string/cat_den_title"
-                android:scaleType="centerInside"
+                android:scaleType="fitCenter"
                 android:src="@drawable/ic_pet_widget_placeholder" />
 
             <ViewFlipper
@@ -42,392 +42,392 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_1"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_2"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_3"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_4"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_5"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_6"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_7"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_8"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_9"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_10"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_11"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_12"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_13"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_14"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_15"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_16"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_17"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_18"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_19"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_20"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_21"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_22"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_23"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_24"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_25"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_26"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_27"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_28"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_29"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_30"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_31"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_32"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_33"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_34"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_35"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_36"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_37"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_38"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_39"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_40"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_41"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_42"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_43"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_44"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_45"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_46"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_47"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_48"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_49"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_50"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_51"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_52"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_53"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_54"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             <ImageView
                 android:id="@+id/pet_widget_frame_55"
                 android:contentDescription="@null"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
-                android:scaleType="centerInside" />
+                android:scaleType="fitCenter" />
             </ViewFlipper>
         </FrameLayout>
 
@@ -559,14 +559,365 @@
                 android:src="@drawable/ic_pet_widget_weather_partly" />
         </FrameLayout>
 
-        <ImageView
-            android:id="@+id/pet_widget_calendar_image"
+        <LinearLayout
+            android:id="@+id/pet_widget_calendar_card"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:background="@drawable/pet_widget_dashboard_card"
-            android:contentDescription="@string/keep_island_category_weather"
-            android:scaleType="fitXY" />
+            android:orientation="vertical"
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="4dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/pet_widget_calendar_year"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="start|center_vertical"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:textColor="#D6DFEA"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/pet_widget_calendar_lunar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:gravity="end|center_vertical"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:textColor="#A9B8CA"
+                    android:textSize="7sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="11dp"
+                android:layout_marginTop="1dp"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/pet_widget_calendar_weekday_0"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:textColor="#9FAFC4"
+                    android:textSize="7.5sp" />
+                <TextView
+                    android:id="@+id/pet_widget_calendar_weekday_1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:textColor="#9FAFC4"
+                    android:textSize="7.5sp" />
+                <TextView
+                    android:id="@+id/pet_widget_calendar_weekday_2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:textColor="#9FAFC4"
+                    android:textSize="7.5sp" />
+                <TextView
+                    android:id="@+id/pet_widget_calendar_weekday_3"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:textColor="#9FAFC4"
+                    android:textSize="7.5sp" />
+                <TextView
+                    android:id="@+id/pet_widget_calendar_weekday_4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:textColor="#9FAFC4"
+                    android:textSize="7.5sp" />
+                <TextView
+                    android:id="@+id/pet_widget_calendar_weekday_5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:textColor="#9FAFC4"
+                    android:textSize="7.5sp" />
+                <TextView
+                    android:id="@+id/pet_widget_calendar_weekday_6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:textColor="#9FAFC4"
+                    android:textSize="7.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="1dp"
+                android:layout_weight="1"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <View
+                        android:id="@+id/pet_widget_calendar_today_0"
+                        android:layout_width="match_parent"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:layout_marginStart="1dp"
+                        android:layout_marginEnd="1dp"
+                        android:background="@drawable/pet_widget_calendar_today"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pet_widget_calendar_date_0"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:autoSizeMaxTextSize="10.5sp"
+                        android:autoSizeMinTextSize="6sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:padding="0dp"
+                        android:textColor="#C9D4E2"
+                        android:textSize="10.5sp" />
+                </FrameLayout>
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <View
+                        android:id="@+id/pet_widget_calendar_today_1"
+                        android:layout_width="match_parent"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:layout_marginStart="1dp"
+                        android:layout_marginEnd="1dp"
+                        android:background="@drawable/pet_widget_calendar_today"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pet_widget_calendar_date_1"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:autoSizeMaxTextSize="10.5sp"
+                        android:autoSizeMinTextSize="6sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:padding="0dp"
+                        android:textColor="#C9D4E2"
+                        android:textSize="10.5sp" />
+                </FrameLayout>
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <View
+                        android:id="@+id/pet_widget_calendar_today_2"
+                        android:layout_width="match_parent"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:layout_marginStart="1dp"
+                        android:layout_marginEnd="1dp"
+                        android:background="@drawable/pet_widget_calendar_today"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pet_widget_calendar_date_2"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:autoSizeMaxTextSize="10.5sp"
+                        android:autoSizeMinTextSize="6sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:padding="0dp"
+                        android:textColor="#C9D4E2"
+                        android:textSize="10.5sp" />
+                </FrameLayout>
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <View
+                        android:id="@+id/pet_widget_calendar_today_3"
+                        android:layout_width="match_parent"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:layout_marginStart="1dp"
+                        android:layout_marginEnd="1dp"
+                        android:background="@drawable/pet_widget_calendar_today"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pet_widget_calendar_date_3"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:autoSizeMaxTextSize="10.5sp"
+                        android:autoSizeMinTextSize="6sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:padding="0dp"
+                        android:textColor="#C9D4E2"
+                        android:textSize="10.5sp" />
+                </FrameLayout>
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <View
+                        android:id="@+id/pet_widget_calendar_today_4"
+                        android:layout_width="match_parent"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:layout_marginStart="1dp"
+                        android:layout_marginEnd="1dp"
+                        android:background="@drawable/pet_widget_calendar_today"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pet_widget_calendar_date_4"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:autoSizeMaxTextSize="10.5sp"
+                        android:autoSizeMinTextSize="6sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:padding="0dp"
+                        android:textColor="#C9D4E2"
+                        android:textSize="10.5sp" />
+                </FrameLayout>
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <View
+                        android:id="@+id/pet_widget_calendar_today_5"
+                        android:layout_width="match_parent"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:layout_marginStart="1dp"
+                        android:layout_marginEnd="1dp"
+                        android:background="@drawable/pet_widget_calendar_today"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pet_widget_calendar_date_5"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:autoSizeMaxTextSize="10.5sp"
+                        android:autoSizeMinTextSize="6sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:padding="0dp"
+                        android:textColor="#C9D4E2"
+                        android:textSize="10.5sp" />
+                </FrameLayout>
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <View
+                        android:id="@+id/pet_widget_calendar_today_6"
+                        android:layout_width="match_parent"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:layout_marginStart="1dp"
+                        android:layout_marginEnd="1dp"
+                        android:background="@drawable/pet_widget_calendar_today"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pet_widget_calendar_date_6"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:autoSizeMaxTextSize="10.5sp"
+                        android:autoSizeMinTextSize="6sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:padding="0dp"
+                        android:textColor="#C9D4E2"
+                        android:textSize="10.5sp" />
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout

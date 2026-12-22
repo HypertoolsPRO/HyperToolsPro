@@ -131,10 +131,11 @@ internal class PetAtlas private constructor(
         nudge: Boolean = false,
         size: Int = 112,
         config: Bitmap.Config = Bitmap.Config.ARGB_8888,
+        fill: Boolean = false,
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(size, size, config)
         val scale = size / 112f
-        val maxSize = (if (nudge) 88f else 106f) * scale
+        val maxSize = (if (fill) 112f else if (nudge) 88f else 106f) * scale
         val width = minOf(maxSize, maxSize * aspect)
         val height = width / aspect
         val x = (size - width) / 2f

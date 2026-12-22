@@ -32,25 +32,6 @@ class PetWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: android.os.Bundle,
-    ) {
-        val app = context.applicationContext
-        val pending = goAsync()
-        executor.execute {
-            try {
-                appWidgetManager.updateAppWidget(appWidgetId, buildViews(app))
-            } catch (error: Throwable) {
-                Log.w(TAG, "Pet widget resize update failed", error)
-            } finally {
-                pending.finish()
-            }
-        }
-    }
-
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action == Intent.ACTION_MY_PACKAGE_REPLACED ||
@@ -185,6 +166,36 @@ class PetWidgetProvider : AppWidgetProvider() {
             R.id.pet_widget_frame_55,
         )
         private val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+        private val CALENDAR_WEEKDAY_IDS = intArrayOf(
+            R.id.pet_widget_calendar_weekday_0,
+            R.id.pet_widget_calendar_weekday_1,
+            R.id.pet_widget_calendar_weekday_2,
+            R.id.pet_widget_calendar_weekday_3,
+            R.id.pet_widget_calendar_weekday_4,
+            R.id.pet_widget_calendar_weekday_5,
+            R.id.pet_widget_calendar_weekday_6,
+        )
+        private val CALENDAR_DATE_IDS = intArrayOf(
+            R.id.pet_widget_calendar_date_0,
+            R.id.pet_widget_calendar_date_1,
+            R.id.pet_widget_calendar_date_2,
+            R.id.pet_widget_calendar_date_3,
+            R.id.pet_widget_calendar_date_4,
+            R.id.pet_widget_calendar_date_5,
+            R.id.pet_widget_calendar_date_6,
+        )
+        private val CALENDAR_TODAY_IDS = intArrayOf(
+            R.id.pet_widget_calendar_today_0,
+            R.id.pet_widget_calendar_today_1,
+            R.id.pet_widget_calendar_today_2,
+            R.id.pet_widget_calendar_today_3,
+            R.id.pet_widget_calendar_today_4,
+            R.id.pet_widget_calendar_today_5,
+            R.id.pet_widget_calendar_today_6,
+        )
+        private const val CALENDAR_DATE_COLOR = 0xFFC9D4E2.toInt()
+        private const val CALENDAR_TODAY_COLOR = 0xFFFFFFFF.toInt()
         private val executor = Executors.newSingleThreadExecutor { task ->
             Thread(task, "PetWidget").apply { isDaemon = true }
         }
@@ -276,16 +287,35 @@ class PetWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.pet_widget_weather_subtitle, weather.subtitle())
             views.setImageViewResource(R.id.pet_widget_weather_icon, weatherIconRes(weather.condition))
             views.setContentDescription(R.id.pet_widget_weather_card, weather.description())
-            PetWidgetCalendarRenderer.get()?.let { bitmap ->
-                views.setImageViewBitmap(R.id.pet_widget_calendar_image, bitmap)
+            val calendar = PetWidgetCalendarRenderer.content()
+            views.setTextViewText(R.id.pet_widget_calendar_year, calendar.yearMonth)
+            views.setTextViewText(R.id.pet_widget_calendar_lunar, calendar.label)
+            for (index in 0..6) {
+                views.setTextViewText(
+                    CALENDAR_WEEKDAY_IDS[index],
+                    calendar.weekdayLabels.getOrElse(index) { "" },
+                )
+                views.setTextViewText(
+                    CALENDAR_DATE_IDS[index],
+                    calendar.dayNumbers.getOrElse(index) { "" },
+                )
+                val isToday = index == calendar.todayIndex
+                views.setTextColor(
+                    CALENDAR_DATE_IDS[index],
+                    if (isToday) CALENDAR_TODAY_COLOR else CALENDAR_DATE_COLOR,
+                )
+                views.setViewVisibility(
+                    CALENDAR_TODAY_IDS[index],
+                    if (isToday) View.VISIBLE else View.GONE,
+                )
             }
-            views.setContentDescription(R.id.pet_widget_calendar_image, info.calendarDescription)
+            views.setContentDescription(R.id.pet_widget_calendar_card, info.calendarDescription)
             views.setOnClickPendingIntent(
                 R.id.pet_widget_weather_card,
                 launchAppIntent(app, WEATHER_PACKAGE, REQUEST_WEATHER) ?: openAppIntent(app),
             )
             views.setOnClickPendingIntent(
-                R.id.pet_widget_calendar_image,
+                R.id.pet_widget_calendar_card,
                 launchAppIntent(app, CALENDAR_PACKAGE, REQUEST_CALENDAR) ?: openAppIntent(app),
             )
             views.setOnClickPendingIntent(
@@ -340,7 +370,7 @@ class PetWidgetProvider : AppWidgetProvider() {
         @Synchronized
         private fun thumbnail(context: Context, id: String): Bitmap? {
             if (cachedThumbnailId == id) return cachedThumbnail
-            val bitmap = runCatching { PetModelStore(context).thumbnail(id) }.getOrNull()
+            val bitmap = runCatching { PetModelStore(context).widgetThumbnail(id) }.getOrNull()
             cachedThumbnailId = id
             cachedThumbnail = bitmap
             return bitmap

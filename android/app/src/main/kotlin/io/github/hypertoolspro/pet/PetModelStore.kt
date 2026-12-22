@@ -1,6 +1,7 @@
 package io.github.hypertoolspro.pet
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.DocumentsContract
 import io.github.hypertoolspro.XposedPrefsSyncApp
@@ -73,6 +74,19 @@ internal class PetModelStore(context: Context) {
     fun revision(id: String): Long = runCatching { file(id).lastModified() }.getOrDefault(0L)
 
     fun thumbnail(id: String) = runCatching { file(id).inputStream().use(PetAtlas::thumbnail) }.getOrNull()
+
+    /**
+     * Still image for the widget, rendered from the same atlas crop and scale
+     * as the animated frames so switching 小宠活动 on/off does not resize the pet.
+     */
+    fun widgetThumbnail(id: String): Bitmap? = runCatching {
+        atlas(id)?.previewBitmap(
+            motion = PetMotion.Idle,
+            elapsed = 0L,
+            size = WIDGET_THUMBNAIL_SIZE,
+            fill = true,
+        )
+    }.getOrNull()
 
     fun import(uri: Uri) = synchronized(lock) {
         checkCapacity()
@@ -255,6 +269,7 @@ internal class PetModelStore(context: Context) {
 
     private companion object {
         const val MAX_MANIFEST_BYTES = 16 * 1024
+        const val WIDGET_THUMBNAIL_SIZE = 144
         const val CATALOG_BASE = "https://raw.githubusercontent.com/legeling/awesome-codex-pet/main/pets"
         val lock = Any()
     }
