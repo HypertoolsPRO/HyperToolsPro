@@ -2,9 +2,12 @@ package com.dsh.pillmaster;
 
 import android.graphics.Typeface;
 import android.net.TrafficStats;
-import android.os.SystemClock;
 import android.os.Handler;
 import android.os.Message;
+import android.os.SystemClock;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.AbsoluteSizeSpan;
 import android.util.TypedValue;
 
 import android.view.ViewGroup;
@@ -16,7 +19,10 @@ import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 
-/** 状态栏网速图标：更新间隔、字号、加粗、对齐、间距、单位隐藏。 */
+/**
+ * 状态栏网速图标：把数值/单位合成到一个 TextView，并处理双行、字号、对齐和间距。
+ * 文本合成思路参考 HyperCeiler 的网络指示器实现，保留本模块的箭头/圆点选项。
+ */
 final class NetSpeedHook {
 
     private static final String VIEW = "com.android.systemui.statusbar.views.NetworkSpeedView";
@@ -27,8 +33,11 @@ final class NetSpeedHook {
     private static ClassLoader hookLoader;
     private static java.lang.ref.WeakReference<android.view.View> lastView =
             new java.lang.ref.WeakReference<android.view.View>(null);
-    /** 双行模式下系统自己的刷新可能绕过视图方法直接 setText，兜底守住这个数字 TextView。 */
+    /** 网速数字 TextView；系统绕过视图方法直接 setText 时用它兜底。 */
     private static java.lang.ref.WeakReference<TextView> lastNum =
+            new java.lang.ref.WeakReference<TextView>(null);
+    /** 原生单位 TextView；它一旦被系统改写，也要立即重新合成数值/单位。 */
+    private static java.lang.ref.WeakReference<TextView> lastUnit =
             new java.lang.ref.WeakReference<TextView>(null);
     private static long lastRx = -1L;
     private static long lastTx = -1L;
@@ -36,10 +45,22 @@ final class NetSpeedHook {
     private static String lastDual = "↓ --\n↑ --";
     private static volatile boolean applying;
     private static long lastFixLog;
-    private static long sInstalledAt;
+    /** 网速视图最近一次由系统写入的原始“数值/单位”。状态栏、锁屏等可能各有自己的视图。 */
+    private static final java.util.Map<android.view.View, RawText> rawTexts =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<android.view.View, RawText>());
     /** 每个网速视图首次套用自定义样式前的官方状态；状态栏/锁屏/控制中心可能各有一份。 */
     private static final java.util.Map<android.view.View, Baseline> baselines =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<android.view.View, Baseline>());
+
+    private static final class RawText {
+        final String number;
+        final String unit;
+
+        RawText(String number, String unit) {
+            this.number = number == null ? "" : number;
+            this.unit = unit == null ? "" : unit;
+        }
+    }
 
     private static final class TextState {
         final String text;
@@ -220,16 +241,21 @@ final class NetSpeedHook {
                 XposedBridge.hookAllMethods(view, "updateNetworkSpeed$1", applyHook);
                 XposedBridge.hookAllMethods(view, "updateResources$15", applyHook);
                 XposedBridge.hookAllMethods(view, "updateVisibility", applyHook);
-                // 双行模式：系统每次 setNetworkSpeed 都会把单行文本写进来，
-                // 和我们的两行文本叠在一起。这里在系统写入之前就把参数换成双行文本，
-                // 让系统自己写的就是两行，从根上避免竞态。
+                // 数值和单位分别放在两个 TextView 时，系统更新和自定义图标很容易叠字。
+                // 这里先保存系统传入的原始“数值/单位”，渲染时再合成一份完整文本，
+                // 并隐藏单位 TextView；双行样式仍直接把两行文本交给系统写入。
                 XposedBridge.hookAllMethods(view, "setNetworkSpeed", new XC_MethodHook() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         try {
                             Cfg c = Core.cfg;
-                            if (c == null || !c.netEnabled || c.netStyle != 2) return;
-                            if (param.args.length < 2) return;
+                            if (c == null || !c.netEnabled || param.args.length < 2) return;
+                            Object target = param.thisObject;
+                            if (target instanceof android.view.View) {
+                                rawTexts.put((android.view.View) target, new RawText(
+                                        asText(param.args[0]), asText(param.args[1])));
+                            }
+                            if (c.netStyle != 2) return;
                             param.args[0] = dualText(c.netIndicator, c.netHideUnit);
                             param.args[1] = "";
                         } catch (Throwable ignored) {
@@ -272,28 +298,27 @@ final class NetSpeedHook {
             Xlog.e("netspeed", "NetworkSpeedController hook 失败", t);
         }
 
-        // 双行兜底：系统偶尔绕过 updateNetworkSpeed 直接给数字 TextView setText，
-        // 结果双行变回单行（和 5G/蓝牙图标挤在一起）。这里一旦发现文本被改，立刻补回双行。
+        // 系统偶尔会绕过 updateNetworkSpeed 直接 setText；这里盯住网速数字 TextView，
+        // 一旦合成文本被系统改写，立即补回，避免又出现数值/单位叠字。
         try {
             XC_MethodHook guard = new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
-                    keepDual(param.thisObject, param.args.length > 0 ? param.args[0] : null);
+                    keepCustomText(param.thisObject, param.args.length > 0 ? param.args[0] : null);
                 }
             };
             XposedBridge.hookAllMethods(TextView.class, "setText", guard);
             XposedBridge.hookAllMethods(TextView.class, "setTextSize", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
-                    keepDual(param.thisObject, null);
+                    keepCustomText(param.thisObject, null);
                 }
             });
-            Xlog.boot("netspeed", "双行兜底已安装");
+            Xlog.boot("netspeed", "网速文本兜底已安装");
         } catch (Throwable t) {
-            Xlog.e("netspeed", "双行兜底安装失败", t);
+            Xlog.e("netspeed", "网速文本兜底安装失败", t);
         }
         installed = true;
-        sInstalledAt = android.os.SystemClock.elapsedRealtime();
         Cfg boot = Core.cfg;
         Xlog.i("netspeed", "网速图标 Hook 已安装 cfg="
                 + (boot == null ? "null" : ("net=" + boot.netEnabled
@@ -326,37 +351,159 @@ final class NetSpeedHook {
         }
     }
 
-    /** 双行模式下文本被系统改写时补回双行，避免被挤成一行。 */
-    private static void keepDual(Object target, Object text) {
+    /** 数值/单位合成文本被系统改写时补回，避免两个 TextView 再次叠字。 */
+    private static void keepCustomText(Object target, Object text) {
         TextView num = lastNum.get();
-        if (num == null || target != num || applying) {
+        if (num == null || applying) {
             return;
+        }
+        boolean numberChanged = target == num;
+        if (!numberChanged) {
+            TextView unit = lastUnit.get();
+            if (unit == null || target != unit) {
+                return;
+            }
         }
         Cfg c = Core.cfg;
-        if (c == null || !c.netEnabled || c.netStyle != 2) {
-            return;
-        }
-        if (text != null && lastDual.contentEquals(String.valueOf(text))) {
+        if (c == null || !c.netEnabled) {
             return;
         }
         android.view.View v = lastView.get();
         if (v == null) {
             return;
         }
+        String expected;
+        if (c.netStyle == 2) {
+            expected = lastDual;
+        } else {
+            RawText raw = rawTexts.get(v);
+            if (raw == null) {
+                return;
+            }
+            expected = totalPlain(c, raw.number, raw.unit, c.netStyle == 1);
+        }
+        if (numberChanged && text != null && expected.contentEquals(asText(text))) {
+            return;
+        }
         long now = android.os.SystemClock.elapsedRealtime();
         if (now - lastFixLog > 30000L) {
             lastFixLog = now;
-            Xlog.boot("netspeed", "系统改写了网速文本，已补回双行");
+            Xlog.boot("netspeed", "系统改写了网速文本，已重新应用合成文本");
         }
         applying = true;
         try {
             apply(v);
             v.requestLayout();
         } catch (Throwable t) {
-            Xlog.d("netspeed", "补回双行失败: " + t);
+            Xlog.d("netspeed", "补回合成文本失败: " + t);
         } finally {
             applying = false;
         }
+    }
+
+    private static String asText(Object value) {
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    private static String stripNativeIndicator(String text) {
+        String value = asText(text).trim();
+        return value.replaceFirst("^[↓↑⇅•△▽▲▼☖☗⛉⛊]\\s*", "").trim();
+    }
+
+    private static String visibleUnit(Cfg c, String unit) {
+        String value = asText(unit).trim();
+        // 保持现有开关语义：只隐藏低速 B/s 单位，KB/s、MB/s 等仍保留。
+        if (c.netHideUnit && "B/s".equalsIgnoreCase(value)) {
+            return "";
+        }
+        return value;
+    }
+
+    private static String totalPlain(Cfg c, String rawNumber, String rawUnit, boolean twoLines) {
+        String number = stripNativeIndicator(rawNumber);
+        String unit = visibleUnit(c, rawUnit);
+        String prefix = c.netIndicator == 2 ? "⇅ " : c.netIndicator == 3 ? "• " : "";
+        if (!twoLines) {
+            return prefix + number + (unit.isEmpty() ? "" : " " + unit);
+        }
+        String result = prefix + number;
+        if (!unit.isEmpty()) {
+            // 图标占一列，第二行缩进到数值下面，避免单位跑到圆点/箭头下方。
+            result += "\n" + (prefix.isEmpty() ? "" : "  ") + unit;
+        }
+        return result;
+    }
+
+    private static CharSequence totalText(Cfg c, String rawNumber, String rawUnit,
+                                          boolean twoLines, float unitSizePx) {
+        String number = stripNativeIndicator(rawNumber);
+        String unit = visibleUnit(c, rawUnit);
+        String prefix = c.netIndicator == 2 ? "⇅ " : c.netIndicator == 3 ? "• " : "";
+        StringBuilder builder = new StringBuilder();
+        builder.append(prefix).append(number);
+        int unitStart = -1;
+        if (!unit.isEmpty()) {
+            if (twoLines) {
+                builder.append('\n').append(prefix.isEmpty() ? "" : "  ");
+            } else {
+                builder.append(' ');
+            }
+            unitStart = builder.length();
+            builder.append(unit);
+        }
+        SpannableStringBuilder result = new SpannableStringBuilder(builder.toString());
+        if (unitStart >= 0 && unitSizePx > 0f) {
+            // 保留系统原本“单位比数值略小”的层级；全部塞进一个 TextView 后仍要视觉一致。
+            result.setSpan(new AbsoluteSizeSpan(Math.max(1, Math.round(unitSizePx)), false),
+                    unitStart, unitStart + unit.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return result;
+    }
+
+    private static RawText rawFor(android.view.View view, TextView number, TextView unit) {
+        RawText cached = rawTexts.get(view);
+        String rawUnit = "";
+        if (unit != null && unit.getText() != null) {
+            rawUnit = unit.getText().toString();
+        }
+        if (rawUnit.isEmpty() && cached != null) {
+            rawUnit = cached.unit;
+        }
+
+        // 优先读取系统保存的原始数值字段；如果它已经被双行/单行自定义文本覆盖，
+        // 就退回最近一次 setNetworkSpeed 传进来的原始值。
+        String rawNumber = null;
+        try {
+            Object value = XposedHelpers.getObjectField(view, "mNetworkSpeedNumber");
+            if (value != null) {
+                String candidate = String.valueOf(value);
+                if (!candidate.isEmpty() && !looksComposed(candidate, rawUnit)) {
+                    rawNumber = candidate;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (rawNumber == null && cached != null) {
+            rawNumber = cached.number;
+        }
+        if (rawNumber == null) {
+            rawNumber = number.getText() == null ? "" : number.getText().toString();
+        }
+        RawText result = new RawText(rawNumber, rawUnit);
+        rawTexts.put(view, result);
+        return result;
+    }
+
+    private static boolean looksComposed(String value, String unit) {
+        if (value == null) {
+            return false;
+        }
+        if (value.indexOf('\n') >= 0) {
+            // 双行样式（无论是我们的“默认”还是上下行）都会带换行。
+            return true;
+        }
+        // 单行合成文本会把单位一起放进数字字段；原生数值字段通常只有数字。
+        return unit != null && !unit.isEmpty() && value.contains(unit);
     }
 
     private static String dualText(int indicator, boolean hideUnit) {
@@ -422,6 +569,8 @@ final class NetSpeedHook {
             TextView unit = u instanceof TextView ? (TextView) u : null;
             captureBaseline(v, num, unit);
             lastNum = new java.lang.ref.WeakReference<TextView>(num);
+            lastUnit = new java.lang.ref.WeakReference<TextView>(unit);
+            RawText raw = rawFor(v, num, unit);
 
             if (c.netClockStyle) {
                 int style = v.getResources().getIdentifier(
@@ -466,18 +615,16 @@ final class NetSpeedHook {
                 num.setTextAlignment(align);
             }
 
-            String rawText = num.getText() == null ? "" : num.getText().toString();
-            String unitText = unit == null || unit.getText() == null
-                    ? "" : unit.getText().toString();
             if (unit != null) {
                 if (c.netAlign >= 2) {
                     unit.setTextAlignment(c.netAlign == 2 ? TextView.TEXT_ALIGNMENT_VIEW_START
                             : c.netAlign == 3 ? TextView.TEXT_ALIGNMENT_CENTER
                             : TextView.TEXT_ALIGNMENT_VIEW_END);
                 }
-                boolean hide = c.netStyle == 2
-                        || (c.netHideUnit && unitText.contains("B/s"));
-                unit.setVisibility(hide ? android.view.View.GONE : android.view.View.VISIBLE);
+                // 完整的“数值+单位”统一写进数字 TextView，原生单位 TextView 必须隐藏。
+                // 否则两个 View 各自排版，就会出现截图中 ·KB/s 与数值叠在一起的样子。
+                unit.setVisibility(android.view.View.GONE);
+                unit.setTranslationY(0f);
             }
 
             v.setPaddingRelative((int) Core.dp(c.netMarginLeft), 0,
@@ -491,13 +638,22 @@ final class NetSpeedHook {
                 num.setLayoutParams(lp);
             }
 
-            boolean early = android.os.SystemClock.elapsedRealtime() - sInstalledAt < 4000L;
-            if (c.netStyle == 2 && !early) {
-                if (unit != null) {
-                    unit.setVisibility(android.view.View.GONE);
-                    unit.setTranslationY(0f);
-                }
-                // 双排要更紧凑，并清掉系统原本给单行的负 translationY，避免顶部被裁掉
+            int alignment = c.netAlign == 2 ? TextView.TEXT_ALIGNMENT_VIEW_START
+                    : c.netAlign == 3 ? TextView.TEXT_ALIGNMENT_CENTER
+                    : c.netAlign == 4 ? TextView.TEXT_ALIGNMENT_VIEW_END
+                    : TextView.TEXT_ALIGNMENT_VIEW_START;
+            float unitSize = unit != null ? unit.getTextSize() : num.getTextSize() * 0.78f;
+
+            if (c.netStyle == 3) {
+                num.setSingleLine(true);
+                num.setMaxLines(1);
+                num.setIncludeFontPadding(false);
+                num.setTranslationY(0f);
+                num.setPadding(0, 0, 0, 0);
+                num.setTextAlignment(alignment);
+                num.setText(totalText(c, raw.number, raw.unit, false, unitSize));
+            } else if (c.netStyle == 2) {
+                // 上下行双排；图标由我们自己绘制，系统单位 View 保持隐藏。
                 float dualSize = Math.min(8f, Math.max(5f,
                         c.netFontSize > 13 ? c.netFontSize * 0.5f : c.netFontSize * 0.7f));
                 num.setTextSize(TypedValue.COMPLEX_UNIT_SP, dualSize);
@@ -507,43 +663,31 @@ final class NetSpeedHook {
                 num.setSingleLine(false);
                 num.setMaxLines(2);
                 num.setLineSpacing(0f, 0.82f);
+                num.setTextAlignment(alignment);
                 num.setText(dualText(c.netIndicator, c.netHideUnit));
-                num.setTextAlignment(c.netAlign >= 2
-                        ? (c.netAlign == 2 ? TextView.TEXT_ALIGNMENT_VIEW_START
-                        : c.netAlign == 3 ? TextView.TEXT_ALIGNMENT_CENTER
-                        : TextView.TEXT_ALIGNMENT_VIEW_END)
-                        : TextView.TEXT_ALIGNMENT_VIEW_START);
                 if (v instanceof ViewGroup) {
                     ViewGroup group = (ViewGroup) v;
                     group.setClipChildren(false);
                     group.setClipToPadding(false);
-                    // 双行模式里我们自己画箭头，系统原来的上下箭头图标要藏掉，
-                    // 否则会和两行文字叠在一起
                 }
                 v.setTranslationY(Math.max(0f, (c.netOffsetY - 8) * 0.5f));
-                return;
-            } else if (c.netStyle == 3) {
-                num.setSingleLine(true);
-                num.setMaxLines(1);
+            } else {
+                // “默认”样式：保留官方“数值在上、单位在下”的两行结构，但合成到一个 TextView。
+                num.setIncludeFontPadding(false);
+                num.setTranslationY(0f);
+                num.setPadding(0, 0, 0, 0);
+                num.setSingleLine(false);
+                num.setMaxLines(2);
+                num.setLineSpacing(0f, 0.82f);
+                num.setTextAlignment(alignment);
+                num.setText(totalText(c, raw.number, raw.unit, true, unitSize));
+                if (v instanceof ViewGroup) {
+                    ViewGroup group = (ViewGroup) v;
+                    group.setClipChildren(false);
+                    group.setClipToPadding(false);
+                }
+                v.setTranslationY(Math.max(0f, (c.netOffsetY - 8) * 0.5f));
             }
-
-
-            if (early) {
-                num.setSingleLine(true);
-                num.setMaxLines(1);
-            }
-            String text = rawText;
-            if (c.netHideUnit && text.contains("B/s")) {
-                text = text.replace("B/s", "").trim();
-            }
-            text = text.replaceFirst("^[↓↑⇅•]\\s*", "");
-            int indicator = c.netIndicator;
-            if (indicator == 2) {
-                text = "⇅ " + text;
-            } else if (indicator == 3) {
-                text = "• " + text;
-            }
-            num.setText(text);
         } catch (Throwable ignored) {
         } finally {
             applying = false;
