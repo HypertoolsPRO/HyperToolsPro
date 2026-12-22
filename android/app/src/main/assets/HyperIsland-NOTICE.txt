@@ -1,0 +1,4 @@
+HyperIsland (https://github.com/1812z/HyperIsland)
+Copyright (c) 1812z and contributors
+Licensed under GPL-3.0; portions previously distributed under MIT.
+HyperIsland is an independent open-source project and is not part of the HyperToolsPro authorship.

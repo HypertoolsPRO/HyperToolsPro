@@ -1,0 +1,369 @@
+package io.github.hypertoolspro.compose.data
+
+import com.dsh.pillmaster.ModuleConfig
+import io.github.hypertoolspro.data.ConfigStorageSchema
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * 一条本地配置预设。
+ *
+ * @param id 唯一标识。
+ * @param title 标题，长度上限 [PRESET_TITLE_MAX]。
+ * @param content 内容描述，长度上限 [PRESET_CONTENT_MAX]。
+ * @param author 作者，长度上限 [PRESET_AUTHOR_MAX]。
+ * @param createdAt 创建时间，UTC epoch 毫秒（`System.currentTimeMillis()`），不写入本地格式化时间，
+ *   保证跨时区 / 跨国家排序一致。
+ * @param sections 分节快照：叶子分类 id -> 该分类覆盖的键值 JSON。
+ */
+internal data class ConfigPreset(
+    val id: String,
+    val title: String,
+    val content: String,
+    val author: String,
+    val createdAt: Long = 0L,
+    val sections: Map<String, JSONObject>,
+) {
+    fun toJson(): JSONObject {
+        val sectionsJson = JSONObject()
+        sections.forEach { (id, value) -> sectionsJson.put(id, value) }
+        return JSONObject()
+            .put("id", id)
+            .put("title", title)
+            .put("content", content)
+            .put("author", author)
+            .put("createdAt", createdAt)
+            .put("sections", sectionsJson)
+    }
+
+    companion object {
+        fun fromJson(json: JSONObject): ConfigPreset {
+            val sectionsJson = json.optJSONObject("sections") ?: JSONObject()
+            val sections = LinkedHashMap<String, JSONObject>()
+            sectionsJson.keys().forEach { id ->
+                sectionsJson.optJSONObject(id)?.let { sections[id] = it }
+            }
+            return ConfigPreset(
+                id = json.optString("id"),
+                title = json.optString("title"),
+                content = json.optString("content"),
+                author = json.optString("author"),
+                createdAt = json.optLong("createdAt", 0L),
+                sections = sections,
+            )
+        }
+    }
+}
+
+internal const val PRESET_TITLE_MAX = 10
+internal const val PRESET_CONTENT_MAX = 100
+internal const val PRESET_AUTHOR_MAX = 20
+
+/**
+ * 本地预设存储与快照 / 还原。
+ *
+ * 预设数据单独存放在 `HyperToolsPresets`，不写入 `FlutterSharedPreferences`，
+ * 避免被同步到 Hook 进程，也避免混入配置备份。快照 / 还原直接读写
+ * `FlutterSharedPreferences`，与 [ConfigBackupService] 保持一致的类型处理。
+ */
+internal object PresetStore {
+    private const val PRESETS_PREFS = "HyperToolsPresets"
+    private const val KEY_LOCAL = "local_presets"
+    private const val FLUTTER_PREFS = "FlutterSharedPreferences"
+    private const val FLUTTER_PREFIX = "flutter."
+    private val appLabels = LinkedHashMap<String, String>(512, 0.75f, true)
+
+    fun loadLocal(context: Context): List<ConfigPreset> {
+        val raw = presetsPrefs(context).getString(KEY_LOCAL, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            List(array.length()) { index ->
+                ConfigPreset.fromJson(array.optJSONObject(index) ?: JSONObject())
+            }.filter { it.id.isNotEmpty() }
+        }.getOrDefault(emptyList())
+    }
+
+    @Synchronized
+    fun saveLocal(context: Context, preset: ConfigPreset) {
+        val updated = loadLocal(context).toMutableList()
+        updated.removeAll { it.id == preset.id }
+        updated.add(0, preset)
+        persist(context, updated)
+    }
+
+    @Synchronized
+    fun updateLocalContent(context: Context, edited: ConfigPreset) {
+        val current = loadLocal(context)
+        val updated = current.map { preset ->
+            if (preset.id == edited.id) preset.copy(sections = edited.sections) else preset
+        }
+        if (updated != current) persist(context, updated)
+    }
+
+    @Synchronized
+    fun deleteLocal(context: Context, id: String) {
+        persist(context, loadLocal(context).filterNot { it.id == id })
+    }
+
+    /** 按选中的叶子分类抓取当前配置值。 */
+    fun snapshot(context: Context, leafIds: Set<String>): Map<String, JSONObject> {
+        val prefs = flutterPrefs(context)
+        val entries = logicalEntries(prefs)
+        val roots = appConfigRoots(prefs)
+        val result = LinkedHashMap<String, JSONObject>()
+        val legacyRoot by lazy(LazyThreadSafetyMode.NONE) {
+            if (leafIds.any { it in LEGACY_PRESET_SECTIONS }) LegacyPresetConfig.export(context) else null
+        }
+        leafIds.forEach { id ->
+            // 旧版状态栏/手势栏工具：读取完整旧模块快照后按分节拆出。
+            if (id in LEGACY_PRESET_SECTIONS) {
+                val full = legacyRoot ?: throw IllegalStateException("Unable to read legacy module configuration")
+                result[id] = LegacyPresetConfig.sectionSnapshot(full, id)
+                return@forEach
+            }
+            // 应用级叶子：只抓取该应用对应子对象（通知 / Toast），实现两者区分。
+            parseAppConfigLeafId(id)?.let { (kind, packageName) ->
+                val root = roots[packageName] ?: return@forEach
+                val partial = JSONObject()
+                kind.subKeys.forEach { sub ->
+                    root.optJSONObject(sub)?.let { partial.put(sub, it) }
+                }
+                if (partial.length() > 0) {
+                    result[id] = JSONObject().put(APP_CONFIG_PREFIX + packageName, partial)
+                }
+                return@forEach
+            }
+            val section = findConfigSection(id) ?: return@forEach
+            val values = JSONObject()
+            entries.forEach { (key, value) ->
+                if (section.matches(key)) values.put(key, exportValue(value))
+            }
+            result[id] = values
+        }
+        return result
+    }
+
+    /**
+     * 把预设中选中的分节写回配置。
+     *
+     * 普通配置按叶子分类整体替换：先移除该分类登记的全部键，再写入预设中实际保存的键，
+     * 未保存的键回落到各自的读取默认值，避免「预设只保存了一个字段，但其他字段继续沿用旧值」。
+     * 应用级配置则只替换当前 APP、当前类型对应的 JSON 子对象，保留同 APP 的其他类型和其他 APP。
+     */
+    fun apply(context: Context, preset: ConfigPreset, selectedSectionIds: Set<String>) {
+        if (selectedSectionIds.isEmpty()) return
+        val prefs = flutterPrefs(context)
+        val editor = prefs.edit()
+        val appRoots = appConfigRoots(prefs).toMutableMap()
+        preset.sections.forEach { (id, values) ->
+            if (id !in selectedSectionIds) return@forEach
+            // 旧版工具分节由旧模块自己的存储处理，不能写进 FlutterSharedPreferences。
+            if (id in LEGACY_PRESET_SECTIONS) {
+                ModuleConfig.applyPresetSection(context, id, values)
+                return@forEach
+            }
+            // 应用级叶子：只替换该应用的对应子对象。
+            parseAppConfigLeafId(id)?.let { (kind, packageName) ->
+                val prefKey = APP_CONFIG_PREFIX + packageName
+                val partial = values.optJSONObject(prefKey) ?: return@forEach
+                val existing = appRoots.getOrPut(packageName) { JSONObject() }
+                // 先清理当前类型的全部子对象，再写回预设内容。
+                // 例如通知类型会同时清理 notification / channels，但不会影响 toast。
+                kind.subKeys.forEach { sub -> existing.remove(sub) }
+                kind.subKeys.forEach { sub -> partial.optJSONObject(sub)?.let { existing.put(sub, it) } }
+                if (existing.length() == 0) editor.remove(storageKey(prefKey))
+                else editor.putString(storageKey(prefKey), existing.toString())
+                return@forEach
+            }
+
+            // 普通叶子：按分类范围整体替换。缺失的预设键保持删除状态，读取时使用默认值。
+            findConfigSection(id)?.let { section ->
+                (section.allExactKeys + logicalEntries(prefs).keys.filter(section::matches)).distinct()
+                    .forEach { key -> editor.remove(storageKey(key)) }
+            }
+            values.keys().forEach { key ->
+                when (val value = values.opt(key)) {
+                    is Boolean -> editor.putBoolean(storageKey(key), value)
+                    is Number -> if (ConfigStorageSchema.isDouble(key, value)) {
+                        editor.putString(storageKey(key), ConfigStorageSchema.encodeDouble(value))
+                    } else {
+                        editor.putLong(storageKey(key), value.toLong())
+                    }
+                    is String -> editor.putString(storageKey(key), value)
+                }
+            }
+        }
+        editor.apply()
+    }
+
+    /** 清空选中的分类；应用级叶子只移除对应类型，保留其他 APP 和同 APP 的其他类型。 */
+    fun reset(context: Context, selectedSectionIds: Set<String>) {
+        val prefs = flutterPrefs(context)
+        val entries = logicalEntries(prefs)
+        val roots = appConfigRoots(prefs)
+        val editor = prefs.edit()
+        selectedSectionIds.forEach { id ->
+            if (id in LEGACY_PRESET_SECTIONS) {
+                ModuleConfig.resetPresetSection(context, id)
+                return@forEach
+            }
+            val appLeaf = parseAppConfigLeafId(id)
+            if (appLeaf != null) {
+                val (kind, packageName) = appLeaf
+                val root = roots[packageName] ?: return@forEach
+                kind.subKeys.forEach(root::remove)
+                val key = storageKey(APP_CONFIG_PREFIX + packageName)
+                if (root.length() == 0) editor.remove(key)
+                else editor.putString(key, root.toString())
+            } else {
+                val section = findConfigSection(id) ?: return@forEach
+                (section.allExactKeys + entries.keys.filter(section::matches)).distinct()
+                    .forEach { editor.remove(storageKey(it)) }
+            }
+        }
+        editor.apply()
+    }
+
+    /**
+     * 构建带应用级子节点的配置分类树：通知 / Toast 展开为「按应用」的叶子（仅显示应用名）。
+     */
+    fun appConfigSectionTree(context: Context): List<ConfigSection> {
+        val roots = appConfigRoots(flutterPrefs(context))
+        val notificationApps = ArrayList<ConfigSection>()
+        val toastApps = ArrayList<ConfigSection>()
+        roots.forEach { (packageName, root) ->
+            val label = appLabel(context, packageName)
+            if (root.has("notification") || root.has("channels")) {
+                notificationApps += appLeafSection(AppConfigKind.Notification, packageName, label)
+            }
+            if (root.has("toast")) {
+                toastApps += appLeafSection(AppConfigKind.Toast, packageName, label)
+            }
+        }
+        notificationApps.sortBy { it.title?.lowercase() }
+        toastApps.sortBy { it.title?.lowercase() }
+        return ConfigSectionGroups.map { section ->
+            when (section.id) {
+                "notification" -> section.copy(children = notificationApps)
+                "toast" -> section.copy(children = toastApps)
+                else -> section
+            }
+        }
+    }
+
+    /** 读取应用显示名，失败时回退包名。 */
+    fun appLabel(context: Context, packageName: String): String {
+        synchronized(appLabels) { appLabels[packageName]?.let { return it } }
+        val label = runCatching {
+            val packageManager = context.packageManager
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+        }.getOrDefault(packageName)
+        synchronized(appLabels) {
+            appLabels[packageName] = label
+            while (appLabels.size > 512) appLabels.remove(appLabels.keys.first())
+        }
+        return label
+    }
+
+    private fun appLeafSection(kind: AppConfigKind, packageName: String, label: String): ConfigSection =
+        ConfigSection(
+            id = appConfigLeafId(kind, packageName),
+            titleRes = kind.titleRes,
+            title = label,
+        )
+
+    /**
+     * 由预设包含的叶子 id 构建「应用配置」的层级树：
+     * - 通知 / Toast 分组下挂对应的应用级叶子（标题为应用名）；
+     * - 其他分组按注册表递归过滤，只保留被包含的叶子；无匹配叶子的分组整体隐藏。
+     */
+    fun presetSectionTree(context: Context, leafIds: Set<String>): List<ConfigSection> {
+        fun filter(node: ConfigSection): ConfigSection? {
+            if (node.children.isEmpty()) return node.takeIf { it.id in leafIds }
+            val children = node.children.mapNotNull { filter(it) }
+            return node.takeIf { children.isNotEmpty() }?.copy(children = children)
+        }
+        val appLeaves = leafIds.mapNotNull { id ->
+            parseAppConfigLeafId(id)?.let { it.first to it.second }
+        }
+        return ConfigSectionGroups.mapNotNull { group ->
+            when (group.id) {
+                "notification" -> appChildren(context, group, appLeaves, AppConfigKind.Notification)
+                "toast" -> appChildren(context, group, appLeaves, AppConfigKind.Toast)
+                else -> filter(group)
+            }
+        } + leafIds
+            // 跨版本预设可能带当前注册表没有的分节 id，回退为单独节点展示。
+            .filter { parseAppConfigLeafId(it) == null && findConfigSection(it) == null }
+            .map { ConfigSection(id = it, titleRes = 0, title = it) }
+    }
+
+    private fun appChildren(
+        context: Context,
+        group: ConfigSection,
+        appLeaves: List<Pair<AppConfigKind, String>>,
+        kind: AppConfigKind,
+    ): ConfigSection? {
+        val children = appLeaves
+            .filter { it.first == kind }
+            .map { (_, packageName) -> appLeafSection(kind, packageName, appLabel(context, packageName)) }
+            .sortedBy { it.title?.lowercase() }
+        return group.takeIf { children.isNotEmpty() }?.copy(children = children)
+    }
+
+    private fun appConfigRoots(prefs: SharedPreferences): Map<String, JSONObject> {
+        val result = LinkedHashMap<String, JSONObject>()
+        logicalEntries(prefs).forEach { (key, value) ->
+            if (!key.startsWith(APP_CONFIG_PREFIX) || value !is String) return@forEach
+            runCatching { JSONObject(value) }.getOrNull()?.let {
+                result[key.removePrefix(APP_CONFIG_PREFIX)] = it
+            }
+        }
+        return result
+    }
+
+    /** 统计每个叶子分类当前匹配的配置键数量，用于界面展示「xx 条配置」。 */
+    fun sectionKeyCounts(context: Context): Map<String, Int> {
+        val keys = logicalEntries(flutterPrefs(context)).keys
+        val legacyRoot by lazy(LazyThreadSafetyMode.NONE) { LegacyPresetConfig.export(context) }
+        val result = LinkedHashMap<String, Int>()
+        ConfigSectionGroups.forEach { top ->
+            top.leafIds.forEach { leafId ->
+                if (leafId in LEGACY_PRESET_SECTIONS) {
+                    result[leafId] = legacyRoot?.let { LegacyPresetConfig.count(it, leafId) } ?: 0
+                    return@forEach
+                }
+                val section = findConfigSection(leafId) ?: return@forEach
+                result[leafId] = keys.count(section::matches)
+            }
+        }
+        return result
+    }
+
+    private fun persist(context: Context, presets: List<ConfigPreset>) {
+        val array = JSONArray()
+        presets.forEach { array.put(it.toJson()) }
+        presetsPrefs(context).edit().putString(KEY_LOCAL, array.toString()).apply()
+    }
+
+    private fun presetsPrefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(PRESETS_PREFS, Context.MODE_PRIVATE)
+
+    private fun flutterPrefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+
+    private fun logicalEntries(prefs: SharedPreferences): Map<String, Any?> = prefs.all
+        .filterKeys { it.startsWith(FLUTTER_PREFIX) }
+        .mapKeys { it.key.removePrefix(FLUTTER_PREFIX) }
+
+    private fun exportValue(value: Any?): Any = if (value is String && value.startsWith(ConfigStorageSchema.DOUBLE_PREFIX)) {
+        ConfigStorageSchema.decodeDouble(value) ?: value
+    } else {
+        value ?: JSONObject.NULL
+    }
+
+    private fun storageKey(key: String): String =
+        if (key.startsWith(FLUTTER_PREFIX)) key else FLUTTER_PREFIX + key
+}
