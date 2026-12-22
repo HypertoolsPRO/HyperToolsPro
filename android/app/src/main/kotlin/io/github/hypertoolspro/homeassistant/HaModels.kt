@@ -107,7 +107,6 @@ enum class HaCondition(val id: String, private val numeric: Boolean = false) {
     Equals("equals"), NotEquals("not_equals"), Above("above", true), Below("below", true),
     Contains("contains");
 
-    val needsValue: Boolean get() = true
     val needsNumber: Boolean get() = numeric
 
     fun matches(current: String, expected: String): Boolean = when (this) {

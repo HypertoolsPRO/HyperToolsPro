@@ -23,6 +23,8 @@ final class StatusBarAutoHide {
 
     private static final Set<View> BARS =
             Collections.newSetFromMap(new WeakHashMap<View, Boolean>());
+    private static final java.util.Map<Class<?>, Boolean> BAR_ROOT_CACHE =
+            Collections.synchronizedMap(new WeakHashMap<Class<?>, Boolean>());
     private static volatile Set<String> apps = new HashSet<String>();
     private static volatile long lastAppsAt;
     private static volatile boolean shadeExpanded;
@@ -46,24 +48,16 @@ final class StatusBarAutoHide {
         if (installed) return;
         installed = true;
         try {
-            XposedBridge.hookAllMethods(View.class, "onAttachedToWindow", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        View v = (View) param.thisObject;
-                        if (v != null && isBarRoot(v.getClass().getName())) {
-                            synchronized (BARS) {
-                                BARS.add(v);
-                            }
-                            apply();
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                }
-            });
+            // The generic View.onAttachedToWindow hook already lives in Scanner. Reusing that
+            // single hook avoids two broad callbacks on every attached view.
             hookPanel(cl, "com.android.systemui.shade.NotificationPanelViewController");
             hookPanel(cl, "com.android.systemui.statusbar.phone.NotificationPanelViewController");
-            hookNotifications(cl);
+            // With the Dynamic Island master enabled the modern notification hook calls
+            // Core.onNotificationPosted(), so installing a second listener hook here would
+            // stack two callbacks on the same SystemUI notification method.
+            if (!HookInit.isIslandMasterEnabled()) {
+                hookNotifications(cl);
+            }
             Xlog.i("statusbar", "状态栏自动隐藏 Hook 已安装");
         } catch (Throwable t) {
             Xlog.e("statusbar", "安装失败", t);
@@ -79,6 +73,32 @@ final class StatusBarAutoHide {
                 || name.endsWith("StatusBarView")
                 || name.contains("MiuiStatusBarView")
                 || name.endsWith("MiuiStatusBar");
+    }
+
+    static void onViewAttached(View v) {
+        if (v == null) return;
+        try {
+            Class<?> type = v.getClass();
+            Boolean cached;
+            synchronized (BAR_ROOT_CACHE) {
+                cached = BAR_ROOT_CACHE.get(type);
+            }
+            boolean barRoot;
+            if (cached == null) {
+                barRoot = isBarRoot(type.getName());
+                synchronized (BAR_ROOT_CACHE) {
+                    BAR_ROOT_CACHE.put(type, barRoot);
+                }
+            } else {
+                barRoot = cached;
+            }
+            if (!barRoot) return;
+            synchronized (BARS) {
+                BARS.add(v);
+            }
+            apply();
+        } catch (Throwable ignored) {
+        }
     }
 
     private static void hookPanel(ClassLoader cl, String clsName) {
@@ -306,21 +326,32 @@ final class StatusBarAutoHide {
     }
 
     private static void hookNotifications(ClassLoader cl) {
+        // Notifications can traverse several listener classes/superclasses. Hooking every
+        // existing candidate stacks duplicate callbacks; use the actual implementation first
+        // and only fall back to the next candidate when it does not declare the method.
         String[] names = {
-                "com.android.systemui.statusbar.phone.NotificationListener",
                 "com.android.systemui.statusbar.notification.MiuiNotificationListener",
-                "com.android.systemui.statusbar.phone.NotificationListenerWithPlugins",
+                "com.android.systemui.statusbar.phone.MiuiNotificationListener",
                 "com.android.systemui.statusbar.notification.NotificationListener",
+                "com.android.systemui.statusbar.phone.NotificationListenerWithPlugins",
+                "com.android.systemui.statusbar.phone.NotificationListener",
                 "com.android.systemui.statusbar.notification.collection.NotificationListener",
                 "com.android.systemui.statusbar.notification.collection.coordinator.NotificationListener",
                 "com.android.systemui.statusbar.NotificationListener",
-                "com.android.systemui.statusbar.phone.MiuiNotificationListener",
                 "android.service.notification.NotificationListenerService"
         };
         for (String name : names) {
             try {
                 Class<?> c = XposedHelpers.findClassIfExists(name, cl);
                 if (c == null) continue;
+                boolean declaresPosted = false;
+                for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                    if ("onNotificationPosted".equals(m.getName())) {
+                        declaresPosted = true;
+                        break;
+                    }
+                }
+                if (!declaresPosted) continue;
                 XposedBridge.hookAllMethods(c, "onNotificationPosted", new XC_MethodHook() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
@@ -333,6 +364,7 @@ final class StatusBarAutoHide {
                     }
                 });
                 Xlog.i("statusbar", "通知监听已挂 " + name);
+                return;
             } catch (Throwable ignored) {
             }
         }

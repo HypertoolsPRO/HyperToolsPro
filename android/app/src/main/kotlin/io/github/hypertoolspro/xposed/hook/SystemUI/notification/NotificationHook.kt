@@ -230,10 +230,14 @@ object GenericProgressHook : BaseHook() {
             }
             val posted = listenerClass.getDeclaredMethod("onNotificationPosted", StatusBarNotification::class.java, rankingMap)
             module.profiledHook("NotificationHook", posted).intercept { chain ->
-                (chain.args.firstOrNull() as? StatusBarNotification)?.let { sbn ->
+                val sbn = chain.args.firstOrNull() as? StatusBarNotification
+                if (sbn != null) {
                     NotificationCountTracker.posted(sbn, loadChannelTemplate(sbn.packageName, sbn.notification?.channelId.orEmpty()))
                 }
                 val result = chain.proceed()
+                // 状态栏自动隐藏是独立的旧功能；灵动岛总开关打开时它不再重复安装
+                // 通知监听器 Hook，而是在这里复用现代 Hook 的通知回调。
+                if (sbn != null) runCatching { com.dsh.pillmaster.Core.onNotificationPosted(sbn) }
                 result
             }
             val removed = listenerClass.getDeclaredMethod("onNotificationRemoved", StatusBarNotification::class.java, rankingMap, Int::class.javaPrimitiveType!!)

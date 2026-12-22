@@ -25,6 +25,17 @@ public final class HookInit extends XposedModule {
 
     private static volatile io.github.libxposed.api.XposedInterface INSTANCE;
 
+    /** Updated by the merged entry before dispatch so legacy hooks do not duplicate modern ones. */
+    private static volatile boolean islandMasterEnabled = true;
+
+    public static void setIslandMasterEnabled(boolean enabled) {
+        islandMasterEnabled = enabled;
+    }
+
+    static boolean isIslandMasterEnabled() {
+        return islandMasterEnabled;
+    }
+
     /** 由合并后的主入口调用：把主模块实例作为 Hook 框架绑定给兼容层。 */
     public static void bindFramework(io.github.libxposed.api.XposedInterface root) {
         INSTANCE = root;

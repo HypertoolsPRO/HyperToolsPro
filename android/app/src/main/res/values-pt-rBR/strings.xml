@@ -961,7 +961,7 @@
     <string name="preset_update_failed">Falha ao atualizar a configuração</string>
     <string name="preset_modify_success">Substituiu «%1$s»</string>
     <string name="preset_confirm_delete_title">Excluir este preset?</string>
-    <string name="preset_confirm_delete_message">Depois de excluir, você nunca mais poderá atualizar a configuração na nuvem</string>
+    <string name="preset_confirm_delete_message">Depois de excluir, este preset não poderá ser restaurado.</string>
     <string name="preset_edit">Editar</string>
     <string name="preset_section_count">%1$d itens</string>
     <string name="preset_section_legacy_tools">Ferramentas de barra de status e gestos</string>

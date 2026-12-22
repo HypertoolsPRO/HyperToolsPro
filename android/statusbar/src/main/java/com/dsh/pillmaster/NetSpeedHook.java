@@ -24,6 +24,7 @@ final class NetSpeedHook {
 
     static volatile boolean installed;
     static volatile int applied;
+    private static ClassLoader hookLoader;
     private static java.lang.ref.WeakReference<android.view.View> lastView =
             new java.lang.ref.WeakReference<android.view.View>(null);
     /** 双行模式下系统自己的刷新可能绕过视图方法直接 setText，兜底守住这个数字 TextView。 */
@@ -197,7 +198,13 @@ final class NetSpeedHook {
     private NetSpeedHook() {
     }
 
-    static void install(ClassLoader cl) {
+    static synchronized void install(ClassLoader cl) {
+        hookLoader = cl;
+        if (installed) return;
+        // 默认关闭网速功能时不要挂全局 TextView.setText / onAttachedToWindow 级别的 Hook。
+        // 首次打开该功能后由 reapply() 延迟安装，可显著减少 SystemUI 的常驻 Hook。
+        Cfg initial = Core.cfg;
+        if (initial != null && !initial.netEnabled) return;
         // 不再在每次加载时强制打开系统的「显示网速」开关：
         // 用户手动关掉后，重启手机 / 重启系统界面都不应该被模块重新打开。
         try {
@@ -298,9 +305,13 @@ final class NetSpeedHook {
     static void reapply() {
         try {
             Cfg current = Core.cfg;
-            if (current != null && !current.netEnabled) {
+            if (current == null) return;
+            if (!current.netEnabled) {
                 restoreAllBaselines();
                 return;
+            }
+            if (!installed && hookLoader != null) {
+                install(hookLoader);
             }
             android.view.View v = lastView.get();
             if (v == null) {

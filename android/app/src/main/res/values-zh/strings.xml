@@ -1014,7 +1014,7 @@
     <string name="preset_update_failed">更新配置失败</string>
     <string name="preset_modify_success">已覆盖「%1$s」</string>
     <string name="preset_confirm_delete_title">是否删除</string>
-    <string name="preset_confirm_delete_message">删除后永远无法更新云端配置</string>
+    <string name="preset_confirm_delete_message">删除后无法恢复此预设</string>
     <string name="preset_edit">编辑</string>
     <string name="preset_section_count">%1$d 条配置</string>
     <string name="preset_section_legacy_tools">状态栏与手势工具</string>

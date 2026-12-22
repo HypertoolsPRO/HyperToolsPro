@@ -29,6 +29,8 @@ final class Scanner {
                     try {
                         final View v = (View) param.thisObject;
                         if (v == null) return;
+                        // Reuse this single generic view hook for status-bar auto-hide too.
+                        StatusBarAutoHide.onViewAttached(v);
                         String name = v.getClass().getName();
                         if (!name.contains("NavStubView")
                                 && !name.contains("MiuiDecorationBottomView")

@@ -8,6 +8,15 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 
 <div class="changelog-source" hidden>
 
+# V3.0.2(2026-12-22)
+## 优化 & 修复
+- 清理未使用的字段、反射和无用方法，移除残留的旧云端预设描述
+- 优化高频配置读取路径，跳过与当前配置键无关的前缀扫描
+- 网络速度 Hook 改为按需安装，默认关闭时不再挂载全局 TextView / View Hook
+- 复用状态栏视图扫描 Hook，减少通用 View 挂载回调
+- 灵动岛总开关开启时复用现代通知 Hook 驱动状态栏自动隐藏，关闭时回退旧通知 Hook，避免同一通知监听器重复 Hook
+- 为现代 Hook 增加重复安装保护，同一功能不会重复挂载到同一方法；动态卸载后仍可重新安装
+
 # V3.0.1(2026-12-22)
 ## 功能
 - 超级岛与焦点通知：将通知、Toast、下载和录屏状态接入超级岛与焦点通知

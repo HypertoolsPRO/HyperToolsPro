@@ -47,11 +47,6 @@ internal class NativeIslandAccess(private val discovery: NativeIslandDiscovery) 
     val gestureAnimator = load(root + "anim.ui.animator.IslandGestureAnimator")
     val updater = load(root + "anim.ui.animator.IslandPropertyUpdater")
     val properties = load(root + "anim.model.IslandAnimProperties")
-    // Removing module text measurement relies on this native premeasurement contract.
-    private val nativePreMeasure = NativeIslandMembers.named(content, "applyPreMeasureMode",
-        listOf(android.view.ViewGroup::class.java, Boolean::class.javaPrimitiveType!!)).also {
-        check(it.returnType == Boolean::class.javaPrimitiveType)
-    }
     private val members = HashMap<Pair<Class<*>, String>, Method>()
     private fun resolve(owner: Class<*>, name: String): Method {
         val semantic = when {

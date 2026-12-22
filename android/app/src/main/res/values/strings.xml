@@ -1008,7 +1008,7 @@
     <string name="preset_update_failed">Failed to update the configuration</string>
     <string name="preset_modify_success">Overwrote %1$s</string>
     <string name="preset_confirm_delete_title">Delete this preset?</string>
-    <string name="preset_confirm_delete_message">Once deleted, you can never update the cloud configuration again.</string>
+    <string name="preset_confirm_delete_message">Once deleted, this preset cannot be restored.</string>
     <string name="preset_edit">Edit</string>
     <string name="preset_section_count">%1$d items</string>
     <string name="preset_section_legacy_tools">Status bar and gesture tools</string>

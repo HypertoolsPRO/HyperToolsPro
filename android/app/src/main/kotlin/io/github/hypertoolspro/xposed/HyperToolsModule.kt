@@ -117,6 +117,7 @@ class HyperToolsModule : XposedModule() {
         // 灵动岛总开关关闭时，SystemUI 侧整套现代 Hook 都不再初始化；
         // 总开关本身由 watcher 监听，下次开启会自动重启 SystemUI 重新装载。
         if (param.packageName == "com.android.systemui") {
+            com.dsh.pillmaster.HookInit.setIslandMasterEnabled(ConfigManager.isIslandMasterEnabled())
             IslandMasterWatcher.ensure()
             if (!ConfigManager.isIslandMasterEnabled()) {
                 log { "island master switch is off; skip SystemUI hooks" }

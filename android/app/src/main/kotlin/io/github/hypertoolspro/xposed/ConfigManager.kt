@@ -204,15 +204,21 @@ object ConfigManager {
     private fun fk(key: String) = "${RemotePrefsRouting.KEY_PREFIX}$key"
 
     private fun appConfigValue(key: String): Any? {
-        parseAppField(key, toastFields)?.let { field ->
-            val config = appConfigJson(field.pkg) ?: return null
-            return config.optJSONObject("toast")?.opt(field.name)?.takeUnless { it == JSONObject.NULL }
-                ?: AppConfigMissing
+        // Every legacy field family has its own fixed prefix. Most reads are ordinary
+        // global prefs; checking the family first avoids scanning 58 prefixes per read.
+        if (key.startsWith("pref_toast_")) {
+            parseAppField(key, toastFields)?.let { field ->
+                val config = appConfigJson(field.pkg) ?: return null
+                return config.optJSONObject("toast")?.opt(field.name)?.takeUnless { it == JSONObject.NULL }
+                    ?: AppConfigMissing
+            }
         }
-        parseAppField(key, notificationFields)?.let { field ->
-            val config = appConfigJson(field.pkg) ?: return null
-            return config.optJSONObject("notification")?.opt(field.name)?.takeUnless { it == JSONObject.NULL }
-                ?: AppConfigMissing
+        if (key.startsWith("pref_media_")) {
+            parseAppField(key, notificationFields)?.let { field ->
+                val config = appConfigJson(field.pkg) ?: return null
+                return config.optJSONObject("notification")?.opt(field.name)?.takeUnless { it == JSONObject.NULL }
+                    ?: AppConfigMissing
+            }
         }
         if (key.startsWith("pref_channels_")) {
             val pkg = key.removePrefix("pref_channels_")
@@ -221,13 +227,15 @@ object ConfigManager {
                 ?: return AppConfigMissing
             return (0 until enabled.length()).joinToString(",") { enabled.optString(it) }
         }
-        parseChannelField(key)?.let { field ->
-            val config = appConfigJson(field.pkg) ?: return null
-            val settings = config.optJSONObject("channels")
-                ?.optJSONObject("settings")
-                ?.optJSONObject(field.channelId)
-                ?: return AppConfigMissing
-            return settings.opt(field.name)?.takeUnless { it == JSONObject.NULL } ?: AppConfigMissing
+        if (key.startsWith("pref_channel_")) {
+            parseChannelField(key)?.let { field ->
+                val config = appConfigJson(field.pkg) ?: return null
+                val settings = config.optJSONObject("channels")
+                    ?.optJSONObject("settings")
+                    ?.optJSONObject(field.channelId)
+                    ?: return AppConfigMissing
+                return settings.opt(field.name)?.takeUnless { it == JSONObject.NULL } ?: AppConfigMissing
+            }
         }
         return null
     }

@@ -42,6 +42,18 @@ public final class Core {
     private Core() {
     }
 
+    /**
+     * Entry point for the modern notification hook when the Dynamic Island master is enabled.
+     * Legacy auto-hide must not install its own notification listener in that mode; the modern
+     * hook owns that target and calls back here once per posted notification.
+     */
+    public static void onNotificationPosted(Object sbn) {
+        try {
+            StatusBarAutoHide.onNotification(sbn);
+        } catch (Throwable ignored) {
+        }
+    }
+
     /* ---------------------------- 入口 ---------------------------- */
 
     static void attach(XC_LoadPackage.LoadPackageParam lp) {

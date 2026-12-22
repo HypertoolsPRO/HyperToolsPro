@@ -955,7 +955,7 @@
     <string name="preset_update_failed">فشل تحديث الإعداد</string>
     <string name="preset_modify_success">تم استبدال «%1$s»</string>
     <string name="preset_confirm_delete_title">هل تريد حذف هذا الإعداد المسبق؟</string>
-    <string name="preset_confirm_delete_message">بعد الحذف، لن تتمكن أبدًا من تحديث الإعداد في السحابة</string>
+    <string name="preset_confirm_delete_message">بعد الحذف، لن تتمكن من استعادة هذا الإعداد المسبق.</string>
     <string name="preset_edit">تعديل</string>
     <string name="preset_section_count">%1$d عنصر</string>
     <string name="preset_section_legacy_tools">أدوات شريط الحالة والإيماءات</string>

@@ -669,24 +669,6 @@ final class CutoutFeatures {
 
     /* ---------------- 状态同步 ---------------- */
 
-    private static String readWhole(String path) {
-        try {
-            File f = new File(path);
-            if (!f.canRead()) return null;
-            StringBuilder sb = new StringBuilder();
-            BufferedReader r = new BufferedReader(new FileReader(f));
-            try {
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line).append('\n');
-            } finally {
-                r.close();
-            }
-            return sb.toString();
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
     private static int readInt(String path, int def) {
         try {
             File f = new File(path);

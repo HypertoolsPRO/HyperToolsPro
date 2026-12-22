@@ -7,7 +7,7 @@ import android.content.Context
  *
  * 刻意使用独立 SharedPreferences，**不写入** `FlutterSharedPreferences`：
  * 那张表会被同步到 LSPosed RemotePreferences、整包进配置备份，并且
- * `pref_island_material_` 属于预设「外观-背景」的前缀家族，会被快照抓进云端 payload。
+ * `pref_island_material_` 属于预设「外观-背景」的前缀家族，会被设置快照抓取。
  * 这里存的是设置页草稿，只服务于「切材质时恢复上次参数」，不该参与任何配置流转。
  *
  * 键形如 `big_soft_glass`，值仍是 [IslandMaterialConfig] 的 JSON（含 `softSchema`）。

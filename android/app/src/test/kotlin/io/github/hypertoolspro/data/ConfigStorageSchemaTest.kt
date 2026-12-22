@@ -14,6 +14,13 @@ class ConfigStorageSchemaTest {
         assertEquals(1.0, ConfigStorageSchema.decodeDouble(ConfigStorageSchema.encodeDouble(restored)))
     }
 
+    @Test fun legacyKeyFamiliesShareTheirFixedPrefix() {
+        // ConfigManager uses these prefixes as a fast path before scanning legacy fields.
+        assertTrue(ConfigStorageSchema.toastFields.values.all { it.prefix.startsWith("pref_toast_") })
+        assertTrue(ConfigStorageSchema.notificationFields.values.all { it.prefix.startsWith("pref_media_") })
+        assertTrue(ConfigStorageSchema.channelFields.values.all { it.prefix.startsWith("pref_channel_") })
+    }
+
     @Test fun oldChannelFieldsKeepTheirOverrides() {
         val fields = ConfigStorageSchema.channelFields
         assertEquals("pref_channel_status_bar_icon_", fields.getValue("status_bar_icon").prefix)

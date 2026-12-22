@@ -966,7 +966,7 @@
     <string name="preset_update_failed">設定の更新に失敗しました</string>
     <string name="preset_modify_success">「%1$s」を上書きしました</string>
     <string name="preset_confirm_delete_title">削除しますか？</string>
-    <string name="preset_confirm_delete_message">削除すると、クラウドの設定を二度と更新できなくなります</string>
+    <string name="preset_confirm_delete_message">削除すると、このプリセットは復元できなくなります</string>
     <string name="preset_edit">編集</string>
     <string name="preset_section_count">%1$d 項目</string>
     <string name="preset_section_legacy_tools">ステータスバーとジェスチャーツール</string>
