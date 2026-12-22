@@ -14,7 +14,7 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 - 天气卡同时显示天气状况与空气质量
 
 ## 优化
-- 小宠桌面卡片固定为 4×2，不再允许修改尺寸
+- 小宠桌面卡片支持在 4×2 与 3×2 之间横向调整，调整后自动刷新
 - 天气应用 Hook 独立于灵动岛总开关，关闭灵动岛后仍可更新小宠天气
 - 天气 Provider 读取增加缓存，避免灵动岛 / 状态栏刷新时反复查询天气
 
