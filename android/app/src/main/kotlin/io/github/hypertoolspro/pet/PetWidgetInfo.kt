@@ -1,8 +1,8 @@
 package io.github.hypertoolspro.pet
 
 import android.content.Context
-import android.net.Uri
 import android.os.SystemClock
+import io.github.hypertoolspro.weather.WeatherProviderClient
 
 internal data class PetWidgetWeather(
     val location: String = "",
@@ -31,7 +31,16 @@ internal data class PetWidgetWeather(
         return if (index.isNotEmpty()) "空气 $index" else ""
     }
 
-    fun subtitle(): String = airLine().ifBlank { condition.trim() }.ifBlank { "—" }
+    fun subtitle(): String {
+        val condition = condition.trim()
+        val air = airLine()
+        return when {
+            condition.isNotEmpty() && air.isNotEmpty() -> "$condition · $air"
+            condition.isNotEmpty() -> condition
+            air.isNotEmpty() -> air
+            else -> "—"
+        }
+    }
 
     fun description(): String = buildList {
         if (location.isNotBlank()) add(location.trim())
@@ -84,22 +93,7 @@ internal object PetWidgetWeatherStore {
 
 /** Live weather/calendar labels for the home-screen and negative-screen pet widgets. */
 internal object PetWidgetInfoProvider {
-    private const val WEATHER_URI = "content://weather/weather"
     private const val WEATHER_TTL_MS = 10 * 60 * 1000L
-
-    private val locationColumns = listOf("city_name", "city", "location", "cityName")
-    private val conditionColumns = listOf("description", "weather", "weather_description", "condition", "weather_text")
-    private val temperatureColumns = listOf("temperature", "temp", "current_temp", "temperature_value")
-    private val airQualityColumns = listOf(
-        "air_quality",
-        "airQuality",
-        "air_level",
-        "airLevel",
-        "air_quality_level",
-        "quality",
-        "air_quality_text",
-    )
-    private val aqiColumns = listOf("aqi", "AQI", "air_quality_index", "airQualityIndex")
 
     @Volatile
     private var cachedDirect: PetWidgetWeather? = null
@@ -113,8 +107,8 @@ internal object PetWidgetInfoProvider {
     )
 
     private fun weather(context: Context): PetWidgetWeather {
-        // The SystemUI weather hook is the reliable source on MIUI: our app
-        // process usually has no permission to read content://weather/weather.
+        // The SystemUI/Weather-process bridge is the reliable source on MIUI: our app
+        // process usually has no permission to read the weather provider.
         PetWidgetWeatherStore.read(context)?.let { return it }
 
         val now = SystemClock.elapsedRealtime()
@@ -130,31 +124,14 @@ internal object PetWidgetInfoProvider {
         return cached ?: PetWidgetWeather()
     }
 
-    private fun directWeather(context: Context): PetWidgetWeather? = runCatching {
-        context.contentResolver.query(Uri.parse(WEATHER_URI), null, null, null, null)?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
-            val weather = PetWidgetWeather(
-                location = column(cursor, locationColumns),
-                condition = column(cursor, conditionColumns),
-                temperature = column(cursor, temperatureColumns),
-                airQuality = column(cursor, airQualityColumns),
-                aqi = column(cursor, aqiColumns),
-            )
-            weather.takeIf(PetWidgetWeather::hasData)
+    private fun directWeather(context: Context): PetWidgetWeather? =
+        WeatherProviderClient.read(context)?.let { snapshot ->
+            PetWidgetWeather(
+                location = snapshot.location,
+                temperature = snapshot.temperature,
+                condition = snapshot.condition,
+                airQuality = snapshot.airQuality,
+                aqi = snapshot.aqi,
+            ).takeIf(PetWidgetWeather::hasData)
         }
-    }.getOrNull()
-
-    private fun column(
-        cursor: android.database.Cursor,
-        candidates: List<String>,
-    ): String {
-        val names = cursor.columnNames
-        for (candidate in candidates) {
-            val index = names.indexOfFirst { it.equals(candidate, ignoreCase = true) }
-            if (index < 0) continue
-            val value = cursor.getString(index)?.trim().orEmpty()
-            if (value.isNotEmpty()) return value
-        }
-        return ""
-    }
 }

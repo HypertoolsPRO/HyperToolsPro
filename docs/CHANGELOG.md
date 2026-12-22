@@ -8,6 +8,15 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 
 <div class="changelog-source" hidden>
 
+# V3.0.3(2026-12-22)
+## 修复
+- 修复小宠天气卡无法获取天气：改读天气应用的 actualWeatherData/1 数据，并在天气应用进程内补充兜底读取
+- 天气卡同时显示天气状况与空气质量
+
+## 优化
+- 小宠桌面卡片固定为 4×2，尺寸变化后自动刷新
+- 天气应用 Hook 独立于灵动岛总开关，关闭灵动岛后仍可更新小宠天气
+
 # V3.0.2(2026-12-22)
 ## 优化 & 修复
 - 清理未使用的字段、反射和无用方法，移除残留的旧云端预设描述

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.display.DisplayManager
 import android.net.TrafficStats
-import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +13,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
+import io.github.hypertoolspro.weather.WeatherProviderClient
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -384,20 +384,14 @@ object IslandDataManager {
         }
     }
 
-    private fun readWeatherSnapshot(context: Context): WeatherSnapshot? = runCatching {
-        context.contentResolver.query(WEATHER_URI, null, null, null, null)?.use { cursor ->
-            if (!cursor.moveToFirst()) return null
-            val locationIndex = cursor.getColumnIndex(WEATHER_COLUMN_LOCATION)
-            val conditionIndex = cursor.getColumnIndex(WEATHER_COLUMN_CONDITION)
-            val temperatureIndex = cursor.getColumnIndex(WEATHER_COLUMN_TEMPERATURE)
-            if (locationIndex < 0 && conditionIndex < 0 && temperatureIndex < 0) return null
+    private fun readWeatherSnapshot(context: Context): WeatherSnapshot? =
+        WeatherProviderClient.read(context)?.let { snapshot ->
             WeatherSnapshot(
-                location = locationIndex.takeIf { it >= 0 }?.let(cursor::getString).orEmpty(),
-                condition = conditionIndex.takeIf { it >= 0 }?.let(cursor::getString).orEmpty(),
-                temperature = temperatureIndex.takeIf { it >= 0 }?.let(cursor::getString).orEmpty(),
+                location = snapshot.location,
+                condition = snapshot.condition,
+                temperature = snapshot.temperature,
             )
         }
-    }.getOrNull()
 
     private fun setWeather(next: WeatherSnapshot) {
         if (next == weather) return
@@ -925,11 +919,7 @@ object IslandDataManager {
         val elapsedRealtimeMillis: Long,
     )
 
-    private val WEATHER_URI = Uri.parse("content://weather/weather")
     private const val WEATHER_PLACEHOLDER_PREFIX = "{weather."
-    private const val WEATHER_COLUMN_LOCATION = "city_name"
-    private const val WEATHER_COLUMN_CONDITION = "description"
-    private const val WEATHER_COLUMN_TEMPERATURE = "temperature"
     private val PLACEHOLDER_PATTERN = Regex("\\{[a-zA-Z0-9_.:]+\\}")
     private val CPU_THERMAL_TYPE_KEYWORDS = listOf("cpu", "soc", "apss", "tsens_tz_sensor")
     private val CPU_THERMAL_FALLBACK_PATHS = listOf(

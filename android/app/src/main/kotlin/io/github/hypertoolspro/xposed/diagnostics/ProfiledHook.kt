@@ -60,7 +60,10 @@ internal fun XposedModule.profiledHook(owner: String, executable: Executable): H
                 // the same owner on the same executable.
                 installedHooks[key]?.let { return it }
                 val handle = builder.intercept { chain ->
-                    if (!ConfigManager.isIslandMasterEnabled() && owner != "IslandDispatcherHook") {
+                    if (!ConfigManager.isIslandMasterEnabled() &&
+                        owner != "IslandDispatcherHook" &&
+                        owner != "WeatherBridgeHook"
+                    ) {
                         return@intercept chain.proceed()
                     }
                     if (featureGate != null && !featureGate()) {

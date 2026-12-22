@@ -42,7 +42,6 @@ object IslandDispatcherHook : BaseHook() {
                     IslandDispatcher.register(app, module)
                     IslandPerformanceMonitor.registerReceiver(app)
                     ConfigManager.init(module)
-                    XiaomiWeatherBridge.start(app.applicationContext)
                     if (ConfigManager.getBoolean("pref_face_unlock_island", false)) {
                         KeyguardUnlockStateHook.registerScreenReceiver(app)
                         val locked = app.getSystemService(KeyguardManager::class.java)

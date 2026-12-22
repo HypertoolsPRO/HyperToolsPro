@@ -54,6 +54,7 @@ import io.github.hypertoolspro.xposed.hook.SystemUI.BackGround.IslandBackgroundH
 import io.github.hypertoolspro.xposed.hook.SystemUI.geometry.IslandDimenHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.IslandIconColorHook
 import io.github.hypertoolspro.xposed.hook.IslandDispatcherHook
+import io.github.hypertoolspro.xposed.hook.WeatherBridgeHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.outline.IslandOuterGlowHook
 import io.github.hypertoolspro.xposed.hook.IslandBurnInDebugHook
 import io.github.hypertoolspro.xposed.hook.IslandTextColorHook
@@ -118,6 +119,9 @@ class HyperToolsModule : XposedModule() {
         // 总开关本身由 watcher 监听，下次开启会自动重启 SystemUI 重新装载。
         if (param.packageName == "com.android.systemui") {
             com.dsh.pillmaster.HookInit.setIslandMasterEnabled(ConfigManager.isIslandMasterEnabled())
+            // The pet widget weather source must keep working even when the
+            // Dynamic Island master switch is off.
+            WeatherBridgeHook.init(this, param)
             IslandMasterWatcher.ensure()
             if (!ConfigManager.isIslandMasterEnabled()) {
                 log { "island master switch is off; skip SystemUI hooks" }
@@ -126,6 +130,10 @@ class HyperToolsModule : XposedModule() {
         }
 
         when (param.packageName) {
+            // The Xiaomi Weather provider is the authoritative source for the pet
+            // widget. Query it in its own process as well as from SystemUI.
+            "com.miui.weather2" -> WeatherBridgeHook.init(this, param)
+
             "com.android.systemui" -> {
                 IslandPerformanceMonitor.init(this, param)
                 SystemUiEffectLevelHook.init(this, param)

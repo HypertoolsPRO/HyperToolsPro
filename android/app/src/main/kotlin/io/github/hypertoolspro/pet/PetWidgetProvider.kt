@@ -32,6 +32,25 @@ class PetWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle,
+    ) {
+        val app = context.applicationContext
+        val pending = goAsync()
+        executor.execute {
+            try {
+                appWidgetManager.updateAppWidget(appWidgetId, buildViews(app))
+            } catch (error: Throwable) {
+                Log.w(TAG, "Pet widget resize update failed", error)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action == Intent.ACTION_MY_PACKAGE_REPLACED ||

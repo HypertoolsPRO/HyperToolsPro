@@ -16,7 +16,7 @@ class PetWidgetWeatherTest {
 
         assertEquals("9°", weather.temperatureText())
         assertEquals("空气优 34", weather.airLine())
-        assertEquals("空气优 34", weather.subtitle())
+        assertEquals("多云 · 空气优 34", weather.subtitle())
         assertEquals("蚌山区 · 9° · 多云 · 空气优 34", weather.description())
     }
 
