@@ -380,8 +380,13 @@ final class CutoutFeatures {
                         if (typeObj instanceof Integer && ((Integer) typeObj).intValue() >= 2000) {
                             return;
                         }
-                        float density = Resources.getSystem().getDisplayMetrics().density;
-                        int px = Math.round(liftHeightDp * density);
+                        int px;
+                        try {
+                            px = PerPageLift.px(param.thisObject, liftHeightDp);
+                        } catch (Throwable t) {
+                            float density = Resources.getSystem().getDisplayMetrics().density;
+                            px = Math.round(liftHeightDp * density);
+                        }
                         Object changed = modifyLift(state, px);
                         if (changed != null && changed.getClass() == state.getClass()) {
                             param.setResult(changed);
@@ -874,6 +879,10 @@ final class CutoutFeatures {
                             writeDebug();
                             Xlog.i("cutout", "抬高高度同步 " + lift + "dp");
                         }
+                        try {
+                            if (PerPageLift.takeChanged()) forceRelayoutBurst();
+                        } catch (Throwable ignored) {
+                        }
                     } catch (Throwable ignored) {
                     }
                     try {
@@ -933,6 +942,13 @@ final class CutoutFeatures {
             public void onReceive(Context context, Intent intent) {
                 if (intent == null || !CutoutClient.ACTION.equals(intent.getAction())) {
                     return;
+                }
+                try {
+                    if (intent.getBooleanExtra(PerPageLift.EXTRA_RELOAD, false)) {
+                        PerPageLift.invalidate();
+                        forceRelayoutBurst();
+                    }
+                } catch (Throwable ignored) {
                 }
                 hideCutout = intent.getBooleanExtra(CutoutClient.EXTRA_HIDE, hideCutout);
                 onlySelected = intent.getBooleanExtra(CutoutClient.EXTRA_CUTOUT_ONLY,

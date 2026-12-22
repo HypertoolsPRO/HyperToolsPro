@@ -709,6 +709,10 @@ public final class AutoOverlayService extends Service {
         }
         rebuildChips(appChips, curAppStyle, sel, true);
         rebuildChips(chips, actStyle, sel, false);
+        try {
+            PerPageLift.attach(chips, curPkg, curAct);
+        } catch (Throwable ignored) {
+        }
     }
 
     private String shortName(String act) {
@@ -880,7 +884,15 @@ public final class AutoOverlayService extends Service {
                     JSONObject all = json(Sh.exec("cat " + path + " 2>/dev/null"));
                     String key = isApp ? pkg : (pkg + "|" + act);
                     if (style.isEmpty()) {
-                        all.remove(key);
+                        JSONObject own = all.optJSONObject(key);
+                        Object lift = own == null ? null : own.opt("lift");
+                        if (lift != null && lift != JSONObject.NULL) {
+                            JSONObject keep = new JSONObject();
+                            keep.put("lift", lift);
+                            all.put(key, keep);
+                        } else {
+                            all.remove(key);
+                        }
                     } else {
                         JSONObject own = all.optJSONObject(key);
                         if (own == null) own = new JSONObject();

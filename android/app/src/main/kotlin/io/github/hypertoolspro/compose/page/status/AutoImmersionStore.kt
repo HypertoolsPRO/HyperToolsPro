@@ -216,6 +216,9 @@ internal class AutoImmersionStore(context: Context) {
         star.put("navColorDisabled", selection.navColorDisabled)
         star.put("dialogMode", selection.dialogMode)
         star.put("popupMode", selection.popupMode)
+        val oldStar = all.optJSONObject("*")
+        val lift = oldStar?.opt("lift")
+        if (lift != null && lift != JSONObject.NULL) star.put("lift", lift)
         all.put("*", star)
         val wrote = writeFiles(listOf(AutoStore.STYLE to all.toString()))
         if (wrote) touchModuleConfig()
@@ -227,7 +230,12 @@ internal class AutoImmersionStore(context: Context) {
             val text = readText(AutoStore.STYLE) ?: return@locked false
             val all = parseJson(text)
             if (selection.style.isEmpty()) {
-                all.remove(packageName)
+                val lift = all.optJSONObject(packageName)?.opt("lift")
+                if (lift != null && lift != JSONObject.NULL) {
+                    all.put(packageName, JSONObject().put("lift", lift))
+                } else {
+                    all.remove(packageName)
+                }
             } else {
                 val obj = JSONObject()
                 obj.put("style", selection.style)
@@ -240,6 +248,8 @@ internal class AutoImmersionStore(context: Context) {
                 obj.put("navColorDisabled", selection.navColorDisabled)
                 obj.put("dialogMode", selection.dialogMode)
                 obj.put("popupMode", selection.popupMode)
+                val lift = all.optJSONObject(packageName)?.opt("lift")
+                if (lift != null && lift != JSONObject.NULL) obj.put("lift", lift)
                 all.put(packageName, obj)
             }
             val wrote = writeFiles(listOf(AutoStore.STYLE to all.toString()))
@@ -251,7 +261,12 @@ internal class AutoImmersionStore(context: Context) {
         val text = readText(AutoStore.ACT_STYLE) ?: return@locked false
         val all = parseJson(text)
         if (selection.style.isEmpty()) {
-            all.remove(key)
+            val lift = all.optJSONObject(key)?.opt("lift")
+            if (lift != null && lift != JSONObject.NULL) {
+                all.put(key, JSONObject().put("lift", lift))
+            } else {
+                all.remove(key)
+            }
         } else {
             val obj = JSONObject()
             obj.put("style", selection.style)
@@ -259,6 +274,8 @@ internal class AutoImmersionStore(context: Context) {
             obj.put("navColorDisabled", selection.navColorDisabled)
             obj.put("dialogMode", selection.dialogMode)
             obj.put("popupMode", selection.popupMode)
+            val lift = all.optJSONObject(key)?.opt("lift")
+            if (lift != null && lift != JSONObject.NULL) obj.put("lift", lift)
             all.put(key, obj)
         }
         val wrote = writeFiles(listOf(AutoStore.ACT_STYLE to all.toString()))

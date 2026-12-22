@@ -8,6 +8,11 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 
 <div class="changelog-source" hidden>
 
+# V3.0.4(2026-12-22)
+## 功能
+- 移植旧版 HyperTools 的「本页垫高」：在活动悬浮窗内按当前 Activity 单独调整 0–33dp 的底部导航栏垫高，并可一键恢复全局
+- 每页垫高只影响对应活动窗口，切换活动时单独生效；样式修改与备份恢复会保留该设置
+
 # V3.0.3(2026-12-22)
 ## 修复
 - 修复小宠天气卡无法获取天气：改读天气应用的 actualWeatherData/1 数据，并在天气应用进程内补充兜底读取
