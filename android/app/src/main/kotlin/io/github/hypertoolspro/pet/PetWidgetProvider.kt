@@ -103,7 +103,7 @@ class PetWidgetProvider : AppWidgetProvider() {
         private const val TAG = "PetWidget"
         private const val ACTION_REFRESH = "io.github.hypertoolspro.pet.action.WIDGET_REFRESH"
         private const val KEY_WIDGET_VERSION = "widget_version"
-        private const val WIDGET_LAYOUT_REVISION = 5L
+        private const val WIDGET_LAYOUT_REVISION = 6L
         private const val ACTION_CARE_FEED = "io.github.hypertoolspro.pet.action.WIDGET_CARE_FEED"
         private const val ACTION_CARE_PLAY = "io.github.hypertoolspro.pet.action.WIDGET_CARE_PLAY"
         private const val ACTION_CARE_REST = "io.github.hypertoolspro.pet.action.WIDGET_CARE_REST"
@@ -276,7 +276,7 @@ class PetWidgetProvider : AppWidgetProvider() {
 
         private fun buildViews(context: Context, glass: Boolean, blurLevel: Int): RemoteViews {
             val app = context.applicationContext
-            val views = RemoteViews(app.packageName, R.layout.pet_widget_v4)
+            val views = RemoteViews(app.packageName, R.layout.pet_widget_v5)
             val prefs = FlutterPrefsRepository(app)
             val id = prefs.getString(CatDenSettings.MODEL_ID)
             val state = if (isPetModelId(id)) CatDenStore(app, id).read() else null
