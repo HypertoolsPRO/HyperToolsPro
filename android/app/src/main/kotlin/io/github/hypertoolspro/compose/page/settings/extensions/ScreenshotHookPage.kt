@@ -11,7 +11,6 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.component.AppCard
 import io.github.hypertoolspro.compose.component.PreferenceSwitch
-import io.github.hypertoolspro.compose.component.SectionTitle
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.rememberBooleanPreference
 import io.github.hypertoolspro.compose.page.settings.appearance.LongPreferenceSlider
@@ -19,35 +18,25 @@ import io.github.hypertoolspro.compose.page.settings.appearance.SliderUnit
 import io.github.hypertoolspro.screenshot.ScreenshotContract
 import io.github.hypertoolspro.compose.service.XposedScopeService
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 
 /**
- * 截屏 Hook 拓展：截屏期间临时隐藏超级岛。
+ * 截屏 Hook 拓展内容：截屏期间临时隐藏超级岛。
  *
  * 走官方隐藏岛链路 `DynamicIslandWindowViewController.statusBarAppearance(boolean)`，
  * 不遍历岛的 View、不改子 View 的可见性，最终由系统状态流派发到
  * `DynamicIslandWindowView.onIslandTempHide(...)`，柔光玻璃租约按系统语义暂停 / 恢复。
  */
 @Composable
-internal fun ScreenshotHookPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) {
+internal fun ScreenshotHookContent(prefs: FlutterPrefsRepository, actions: HookScopeActions) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val actions = rememberHookScopeActions()
     val scopeFailed = stringResource(R.string.ext_scope_failed)
     val restartRequired = stringResource(R.string.restart_scope_app)
 
     val tempHide = rememberBooleanPreference(prefs, KEY_SCREENSHOT_TEMP_HIDE, false)
     val scopeRequestPending = remember { mutableStateOf(false) }
 
-    HookExtensionScaffold(
-        title = stringResource(R.string.ext_screenshot),
-        onBack = onBack,
-        snackbarHost = { SnackbarHost(actions.snackbar) },
-        restartPackages = RESTART_SCOPE_SCREENSHOT,
-    ) {
-        item {
-            SectionTitle(stringResource(R.string.config))
-            AppCard(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
                 PreferenceSwitch(
                     title = stringResource(R.string.ext_screenshot_temp_hide),
                     summary = stringResource(R.string.ext_screenshot_temp_hide_summary),
@@ -90,6 +79,4 @@ internal fun ScreenshotHookPage(prefs: FlutterPrefsRepository, onBack: () -> Uni
                     showDefaultAsSystem = false,
                 )
             }
-        }
-    }
 }

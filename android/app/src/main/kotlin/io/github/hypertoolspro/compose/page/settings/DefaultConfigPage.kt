@@ -28,6 +28,7 @@ import io.github.hypertoolspro.compose.component.AppDialog
 import io.github.hypertoolspro.compose.component.ColorPaletteDialog
 import io.github.hypertoolspro.compose.component.PageDropdownPreference
 import io.github.hypertoolspro.compose.component.DetailPage
+import io.github.hypertoolspro.compose.component.RestartScopeDialog
 import io.github.hypertoolspro.compose.component.SectionTitle
 import io.github.hypertoolspro.compose.component.parseHexColor
 import io.github.hypertoolspro.compose.component.toArgbHex
@@ -36,20 +37,21 @@ import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.channel.STATUS_BAR_ICON_HIDE
 import io.github.hypertoolspro.compose.data.channel.STATUS_BAR_ICON_SHOW
 import io.github.hypertoolspro.compose.data.channel.STATUS_BAR_ICON_SYSTEM
-import io.github.hypertoolspro.compose.page.settings.extensions.HookAppEntry
-import io.github.hypertoolspro.compose.page.settings.extensions.HookAppRow
-import io.github.hypertoolspro.compose.page.settings.extensions.HookExtensionDetail
-import io.github.hypertoolspro.compose.page.settings.extensions.PKG_DOWNLOAD_MANAGER
-import io.github.hypertoolspro.compose.page.settings.extensions.PKG_SCREENSHOT
-import io.github.hypertoolspro.compose.page.settings.extensions.PKG_SYSTEM_UI
-import io.github.hypertoolspro.compose.page.settings.extensions.PKG_XMSF
+import io.github.hypertoolspro.compose.page.settings.extensions.DownloadManagerHookContent
+import io.github.hypertoolspro.compose.page.settings.extensions.ExtensionSettingsDetail
+import io.github.hypertoolspro.compose.page.settings.extensions.RESTART_SCOPE_DOWNLOAD_MANAGER
+import io.github.hypertoolspro.compose.page.settings.extensions.RESTART_SCOPE_SCREENSHOT
+import io.github.hypertoolspro.compose.page.settings.extensions.RESTART_SCOPE_SYSTEM_UI
+import io.github.hypertoolspro.compose.page.settings.extensions.RESTART_SCOPE_XMSF
+import io.github.hypertoolspro.compose.page.settings.extensions.ScreenshotHookContent
+import io.github.hypertoolspro.compose.page.settings.extensions.SystemUiHookContent
+import io.github.hypertoolspro.compose.page.settings.extensions.XmsfHookContent
+import io.github.hypertoolspro.compose.page.settings.extensions.rememberHookScopeActions
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Community
-import top.yukonga.miuix.kmp.icon.symbol.Download
-import top.yukonga.miuix.kmp.icon.symbol.Layers
-import top.yukonga.miuix.kmp.icon.symbol.ScreenCapture
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
@@ -57,11 +59,17 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 internal fun DefaultConfigPage(
     prefs: FlutterPrefsRepository,
     onBack: () -> Unit,
-    onOpenExtension: (HookExtensionDetail) -> Unit,
+    onOpenExtensionSettings: (ExtensionSettingsDetail) -> Unit,
 ) {
     var settings by remember { mutableStateOf(prefs.defaultConfigSettings()) }
     var timeoutText by remember { mutableStateOf(settings.timeout.toString()) }
     var showTimeoutDialog by remember { mutableStateOf(false) }
+    var showRestartDialog by remember { mutableStateOf(false) }
+    val hookActions = rememberHookScopeActions()
+    val restartPackages = remember {
+        RESTART_SCOPE_SYSTEM_UI + RESTART_SCOPE_XMSF +
+            RESTART_SCOPE_SCREENSHOT + RESTART_SCOPE_DOWNLOAD_MANAGER
+    }
     var activeColorTarget by remember { mutableStateOf<DefaultColorTarget?>(null) }
     var selectedColor by remember { mutableStateOf(Color.Red) }
     val glowModes = remember { listOf(GLOW_ON, GLOW_OFF, GLOW_FOLLOW_DYNAMIC) }
@@ -78,34 +86,6 @@ internal fun DefaultConfigPage(
         stringResource(R.string.marquee_once_override),
         stringResource(R.string.marquee_twice_override),
     )
-    val extensionEntries = remember {
-        listOf(
-            HookAppEntry(
-                detail = HookExtensionDetail.SystemUi,
-                packages = listOf(PKG_SYSTEM_UI),
-                title = R.string.system_ui,
-                fallbackIcon = MiuixIcons.Symbol.Layers.imageVector,
-            ),
-            HookAppEntry(
-                detail = HookExtensionDetail.Xmsf,
-                packages = listOf(PKG_XMSF),
-                title = R.string.xmsf,
-                fallbackIcon = MiuixIcons.Symbol.Community.imageVector,
-            ),
-            HookAppEntry(
-                detail = HookExtensionDetail.Screenshot,
-                packages = listOf(PKG_SCREENSHOT),
-                title = R.string.ext_screenshot,
-                fallbackIcon = MiuixIcons.Symbol.ScreenCapture.imageVector,
-            ),
-            HookAppEntry(
-                detail = HookExtensionDetail.DownloadManager,
-                packages = listOf(PKG_DOWNLOAD_MANAGER),
-                title = R.string.ext_download_manager,
-                fallbackIcon = MiuixIcons.Symbol.Download.imageVector,
-            ),
-        )
-    }
     val statusBarIconValues = remember {
         listOf(STATUS_BAR_ICON_SHOW, STATUS_BAR_ICON_HIDE, STATUS_BAR_ICON_SYSTEM)
     }
@@ -130,6 +110,10 @@ internal fun DefaultConfigPage(
     DetailPage(
         title = stringResource(R.string.default_config),
         onBack = onBack,
+        actionIcon = MiuixIcons.Symbol.Refresh.imageVector,
+        actionDescription = stringResource(R.string.restart_scope),
+        onAction = { showRestartDialog = true },
+        snackbarHost = { SnackbarHost(hookActions.snackbar) },
     ) {
         item {
             SectionTitle(stringResource(R.string.behavior))
@@ -310,15 +294,20 @@ internal fun DefaultConfigPage(
             }
         }
         item {
-            SectionTitle(stringResource(R.string.hook_extension))
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                extensionEntries.forEach { entry ->
-                    HookAppRow(
-                        entry = entry,
-                        onClick = { onOpenExtension(entry.detail) },
-                    )
-                }
-            }
+            SectionTitle(stringResource(R.string.system_ui))
+            SystemUiHookContent(prefs, onOpenExtensionSettings, hookActions)
+        }
+        item {
+            SectionTitle(stringResource(R.string.xmsf))
+            XmsfHookContent(prefs, hookActions)
+        }
+        item {
+            SectionTitle(stringResource(R.string.ext_screenshot))
+            ScreenshotHookContent(prefs, hookActions)
+        }
+        item {
+            SectionTitle(stringResource(R.string.ext_download_manager))
+            DownloadManagerHookContent(prefs, hookActions)
         }
     }
 
@@ -383,6 +372,14 @@ internal fun DefaultConfigPage(
             activeColorTarget = null
         },
     )
+    RestartScopeDialog(
+        show = showRestartDialog,
+        onDismiss = { showRestartDialog = false },
+        allowedPackages = restartPackages,
+        preselectedPackages = restartPackages,
+        title = stringResource(R.string.restart_scope),
+    )
+
 }
 
 private enum class DefaultColorTarget { Focus, Island }

@@ -96,7 +96,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Settings
-import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.Translate
@@ -121,7 +120,6 @@ internal fun AboutPage(
     onOpenReferences: () -> Unit,
     onOpenDebugTools: () -> Unit,
     onOpenMisc: () -> Unit,
-    onOpenSystemSettings: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenPreset: () -> Unit,
 ) {
@@ -290,11 +288,6 @@ internal fun AboutPage(
                     ) {
                         onOpenMisc()
                     }
-                    SettingsActionWithArrow(
-                        title = stringResource(R.string.system_settings),
-                        icon = MiuixIcons.Symbol.SystemPersonalization.imageVector,
-                        onClick = onOpenSystemSettings,
-                    )
                     SettingsActionWithArrow(
                         title = stringResource(R.string.theme),
                         icon = MiuixIcons.Symbol.Theme.imageVector,

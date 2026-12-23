@@ -14,10 +14,10 @@ import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.component.AppCard
 import io.github.hypertoolspro.compose.component.DetailPage
 import io.github.hypertoolspro.compose.component.PreferenceSwitch
-import io.github.hypertoolspro.compose.component.SettingsActionWithArrow
 import io.github.hypertoolspro.compose.component.SectionTitle
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.rememberBooleanPreference
+import io.github.hypertoolspro.compose.page.settings.IslandOtherContent
 import io.github.hypertoolspro.xposed.hook.PREF_ALLOW_LOCKSCREEN_AUTO_EXPAND
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -27,7 +27,6 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Hide
 import top.yukonga.miuix.kmp.icon.symbol.Lock
-import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Pin
 import top.yukonga.miuix.kmp.icon.symbol.ScreenMirroring
 import top.yukonga.miuix.kmp.icon.symbol.Settings
@@ -38,7 +37,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun HideBehaviorPage(
     prefs: FlutterPrefsRepository,
     onBack: () -> Unit,
-    onOpenOther: () -> Unit,
 ) {
     val masterState = rememberBooleanPreference(prefs, KEY_MASTER, false)
     val screenPinningState = rememberBooleanPreference(prefs, KEY_SCREEN_PINNING, true)
@@ -131,11 +129,6 @@ internal fun HideBehaviorPage(
                     foregroundAppState.value,
                     master,
                 ) { foregroundAppState.value = it; prefs.putBoolean(KEY_FOREGROUND_APP, it) }
-                SettingsActionWithArrow(
-                    title = stringResource(R.string.other),
-                    icon = MiuixIcons.Symbol.More.imageVector,
-                    onClick = onOpenOther,
-                )
             }
         }
         item {
@@ -156,6 +149,10 @@ internal fun HideBehaviorPage(
                 }
             }
         }
+        item {
+            IslandOtherContent(prefs)
+        }
+
     }
 }
 

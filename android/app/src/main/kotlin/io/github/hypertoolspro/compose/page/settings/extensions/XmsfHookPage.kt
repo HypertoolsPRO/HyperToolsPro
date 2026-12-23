@@ -7,27 +7,16 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.component.AppCard
 import io.github.hypertoolspro.compose.component.PreferenceSwitch
-import io.github.hypertoolspro.compose.component.SectionTitle
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.rememberBooleanPreference
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 
 @Composable
-internal fun XmsfHookPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) {
-    val actions = rememberHookScopeActions()
+internal fun XmsfHookContent(prefs: FlutterPrefsRepository, actions: HookScopeActions) {
     val scopeFailed = stringResource(R.string.ext_scope_failed)
     val restartRequired = stringResource(R.string.restart_scope_app)
     val unlockAuth = rememberBooleanPreference(prefs, KEY_UNLOCK_FOCUS_AUTH, false)
 
-    HookExtensionScaffold(
-        title = stringResource(R.string.xmsf),
-        onBack = onBack,
-        snackbarHost = { SnackbarHost(actions.snackbar) },
-        restartPackages = RESTART_SCOPE_XMSF,
-    ) {
-        item {
-            SectionTitle(stringResource(R.string.config))
-            AppCard(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
                 PreferenceSwitch(
                     title = stringResource(R.string.ext_unlock_auth),
                     summary = stringResource(R.string.ext_unlock_auth_summary),
@@ -41,6 +30,4 @@ internal fun XmsfHookPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) {
                     }
                 }
             }
-        }
-    }
 }

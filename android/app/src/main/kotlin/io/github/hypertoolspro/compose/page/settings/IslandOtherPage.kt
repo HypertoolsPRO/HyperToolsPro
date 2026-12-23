@@ -1,5 +1,7 @@
 package io.github.hypertoolspro.compose.page.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,9 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.component.AppCard
-import io.github.hypertoolspro.compose.component.DetailPage
 import io.github.hypertoolspro.compose.component.PreferenceDropdown
 import io.github.hypertoolspro.compose.component.PreferenceSlider
 import io.github.hypertoolspro.compose.component.PreferenceSwitch
@@ -22,7 +24,7 @@ import io.github.hypertoolspro.compose.data.rememberLongPreference
 import io.github.hypertoolspro.compose.data.rememberStringPreference
 
 @Composable
-internal fun IslandOtherPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) {
+internal fun IslandOtherContent(prefs: FlutterPrefsRepository) {
     val expandedAction = rememberStringPreference(prefs, KEY_EXPANDED_ACTION, ACTION_NONE)
     val bigAction = rememberStringPreference(prefs, KEY_BIG_ACTION, ACTION_NONE)
     val ignoreOngoing = rememberBooleanPreference(prefs, KEY_IGNORE_ONGOING, true)
@@ -39,8 +41,10 @@ internal fun IslandOtherPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) 
     val expandedValues = listOf(ACTION_NONE, ACTION_CANCEL, ACTION_HIDE)
     val bigValues = listOf(ACTION_NONE, ACTION_CANCEL)
 
-    DetailPage(title = stringResource(R.string.other), onBack = onBack) {
-        item {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
             SectionTitle(stringResource(R.string.swipe_actions))
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 PreferenceDropdown(
@@ -64,8 +68,6 @@ internal fun IslandOtherPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) 
                     ignoreOngoing.value,
                 ) { ignoreOngoing.value = it; prefs.putBoolean(KEY_IGNORE_ONGOING, it) }
             }
-        }
-        item {
             SectionTitle(stringResource(R.string.marquee))
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 PreferenceSlider(
@@ -89,7 +91,6 @@ internal fun IslandOtherPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) 
                     },
                 )
             }
-        }
     }
 }
 

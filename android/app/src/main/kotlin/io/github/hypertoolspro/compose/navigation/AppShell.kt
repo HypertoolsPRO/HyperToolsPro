@@ -91,7 +91,6 @@ import io.github.hypertoolspro.compose.page.settings.BackupRestorePage
 import io.github.hypertoolspro.compose.page.settings.BlurEffectSettingsPage
 import io.github.hypertoolspro.compose.page.settings.DebugToolsPage
 import io.github.hypertoolspro.compose.page.settings.FilterRulesPage
-import io.github.hypertoolspro.compose.page.settings.IslandOtherPage
 import io.github.hypertoolspro.compose.page.settings.KeepIslandPage
 import io.github.hypertoolspro.compose.page.settings.extensions.MoreIslandsPage
 import io.github.hypertoolspro.compose.page.settings.PrivacyIslandPage
@@ -104,7 +103,6 @@ import io.github.hypertoolspro.compose.page.settings.WallpaperSettingsPage
 import io.github.hypertoolspro.compose.page.settings.extensions.BluetoothIslandPage
 import io.github.hypertoolspro.compose.page.settings.extensions.ClipboardIslandPage
 import io.github.hypertoolspro.compose.page.settings.extensions.ChargeIslandPage
-import io.github.hypertoolspro.compose.page.settings.extensions.DownloadManagerHookPage
 import io.github.hypertoolspro.compose.page.settings.extensions.FaceUnlockIslandPage
 import io.github.hypertoolspro.compose.page.settings.extensions.HeartRateIslandPage
 import io.github.hypertoolspro.compose.page.settings.extensions.HookExtensionDetail
@@ -113,11 +111,7 @@ import io.github.hypertoolspro.compose.page.settings.extensions.homeassistant.Ho
 import io.github.hypertoolspro.compose.page.settings.extensions.LockscreenNegativePage
 import io.github.hypertoolspro.compose.page.settings.extensions.MusicIslandSpectrumPage
 import io.github.hypertoolspro.compose.page.settings.extensions.ScreenRecorderHookPage
-import io.github.hypertoolspro.compose.page.settings.extensions.ScreenshotHookPage
-import io.github.hypertoolspro.compose.page.settings.extensions.SystemSettingsHookPage
-import io.github.hypertoolspro.compose.page.settings.extensions.SystemUiHookPage
 import io.github.hypertoolspro.compose.page.settings.extensions.ExtensionSettingsDetail
-import io.github.hypertoolspro.compose.page.settings.extensions.XmsfHookPage
 import io.github.hypertoolspro.compose.theme.DEFAULT_PREDICTIVE_BACK_TRANSLATION_PERCENT
 import io.github.hypertoolspro.compose.theme.LocalNavigationBarGlassSettings
 import io.github.hypertoolspro.compose.theme.PREF_PREDICTIVE_BACK_MAX_TRANSLATION
@@ -529,9 +523,6 @@ internal fun HyperToolsApp(
                                     onOpenReferences = { openSettingsDetail(SettingsDetail.References) },
                                     onOpenDebugTools = { openSettingsDetail(SettingsDetail.DebugTools) },
                                     onOpenMisc = { openSettingsDetail(SettingsDetail.Misc) },
-                                    onOpenSystemSettings = {
-                                        openSettingsDetail(SettingsDetail.SystemSettings)
-                                    },
                                     onOpenTheme = { openSettingsDetail(SettingsDetail.Theme) },
                                     onOpenPreset = { openSettingsDetail(SettingsDetail.Preset) },
                                 )
@@ -635,12 +626,11 @@ internal fun HyperToolsApp(
                                 SettingsDetail.HideBehavior -> HideBehaviorPage(
                                     prefs = prefs,
                                     onBack = ::closeDetail,
-                                    onOpenOther = { extensionDetail = HookExtensionDetail.Other },
                                 )
                                 SettingsDetail.DefaultConfig -> DefaultConfigPage(
                                     prefs = prefs,
                                     onBack = ::closeDetail,
-                                    onOpenExtension = { extensionDetail = it },
+                                    onOpenExtensionSettings = ::openExtensionSettings,
                                 )
                                 SettingsDetail.Preset -> PresetConfigPage(
                                     prefs = prefs,
@@ -681,10 +671,6 @@ internal fun HyperToolsApp(
                                         extensionSubDetail = null
                                         extensionDetail = it
                                     },
-                                    onBack = ::closeDetail,
-                                )
-                                SettingsDetail.SystemSettings -> SystemSettingsHookPage(
-                                    prefs = prefs,
                                     onBack = ::closeDetail,
                                 )
                                 SettingsDetail.Onboarding -> OnboardingPage(
@@ -740,31 +726,7 @@ internal fun HyperToolsApp(
                             maxTranslationPercent = predictiveBackMaxTranslation.value,
                         ) {
                             when (extensionDetail) {
-                                HookExtensionDetail.SystemUi -> SystemUiHookPage(
-                                    prefs = prefs,
-                                    onOpenDetail = ::openExtensionSettings,
-                                    onBack = {
-                                        extensionSubDetail = null
-                                        extensionDetail = null
-                                    },
-                                )
-                                HookExtensionDetail.Xmsf -> XmsfHookPage(
-                                    prefs = prefs,
-                                    onBack = { extensionDetail = null },
-                                )
-                                HookExtensionDetail.Screenshot -> ScreenshotHookPage(
-                                    prefs = prefs,
-                                    onBack = { extensionDetail = null },
-                                )
-                                HookExtensionDetail.DownloadManager -> DownloadManagerHookPage(
-                                    prefs = prefs,
-                                    onBack = { extensionDetail = null },
-                                )
                                 HookExtensionDetail.HomeAssistant -> HomeAssistantPage(
-                                    prefs = prefs,
-                                    onBack = { extensionDetail = null },
-                                )
-                                HookExtensionDetail.Other -> IslandOtherPage(
                                     prefs = prefs,
                                     onBack = { extensionDetail = null },
                                 )

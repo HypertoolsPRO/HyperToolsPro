@@ -21,7 +21,6 @@ import io.github.hypertoolspro.compose.component.AppDialog
 import io.github.hypertoolspro.compose.component.PreferenceDropdown
 import io.github.hypertoolspro.compose.component.PreferenceSlider
 import io.github.hypertoolspro.compose.component.PreferenceSwitch
-import io.github.hypertoolspro.compose.component.SectionTitle
 import io.github.hypertoolspro.compose.component.SettingsAction
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.rememberBooleanPreference
@@ -30,17 +29,15 @@ import io.github.hypertoolspro.compose.data.rememberStringPreference
 import io.github.hypertoolspro.data.SystemUiEffectLevel
 import io.github.hypertoolspro.xposed.hook.SystemUI.extensions.StatusBarScrollToTopHook.StatusBarScrollToTopMode
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 
 @Composable
-internal fun SystemUiHookPage(
+internal fun SystemUiHookContent(
     prefs: FlutterPrefsRepository,
     onOpenDetail: (ExtensionSettingsDetail) -> Unit,
-    onBack: () -> Unit,
+    actions: HookScopeActions,
 ) {
-    val actions = rememberHookScopeActions()
     val scopeFailed = stringResource(R.string.ext_scope_failed)
     val restartRequired = stringResource(R.string.restart_scope_app)
     val enabledText = stringResource(R.string.state_enabled)
@@ -91,15 +88,7 @@ internal fun SystemUiHookPage(
         }
     }
 
-    HookExtensionScaffold(
-        title = stringResource(R.string.system_ui),
-        onBack = onBack,
-        snackbarHost = { SnackbarHost(actions.snackbar) },
-        restartPackages = RESTART_SCOPE_SYSTEM_UI,
-    ) {
-        item {
-            SectionTitle(stringResource(R.string.config))
-            AppCard(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
                 PreferenceDropdown(
                     title = stringResource(R.string.ext_system_ui_effect_level),
                     summary = stringResource(R.string.ext_system_ui_effect_level_summary),
@@ -271,8 +260,6 @@ internal fun SystemUiHookPage(
                     }
                 }
             }
-        }
-    }
 
     AppDialog(
         show = showSmoothWarning,

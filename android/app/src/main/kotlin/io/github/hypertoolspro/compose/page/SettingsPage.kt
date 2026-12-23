@@ -40,7 +40,6 @@ internal enum class SettingsDetail {
     CatDen,
     MoreIslands,
     HookExtension,
-    SystemSettings,
     Onboarding,
     Preset,
     DebugTools,
