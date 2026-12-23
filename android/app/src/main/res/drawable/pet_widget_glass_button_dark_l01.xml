@@ -4,11 +4,11 @@
     <corners android:radius="14dp" />
     <gradient
         android:angle="315"
-        android:centerColor="#33304B6D"
-        android:endColor="#2A263F5A"
-        android:startColor="#3A3A5B80"
+        android:centerColor="#3F383838"
+        android:endColor="#352E2E2E"
+        android:startColor="#4A404040"
         android:type="linear" />
     <stroke
         android:width="1dp"
-        android:color="#15FFFFFF" />
+        android:color="#20FFFFFF" />
 </shape>

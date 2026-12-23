@@ -103,7 +103,7 @@ class PetWidgetProvider : AppWidgetProvider() {
         private const val TAG = "PetWidget"
         private const val ACTION_REFRESH = "io.github.hypertoolspro.pet.action.WIDGET_REFRESH"
         private const val KEY_WIDGET_VERSION = "widget_version"
-        private const val WIDGET_LAYOUT_REVISION = 7L
+        private const val WIDGET_LAYOUT_REVISION = 8L
         private const val ACTION_CARE_FEED = "io.github.hypertoolspro.pet.action.WIDGET_CARE_FEED"
         private const val ACTION_CARE_PLAY = "io.github.hypertoolspro.pet.action.WIDGET_CARE_PLAY"
         private const val ACTION_CARE_REST = "io.github.hypertoolspro.pet.action.WIDGET_CARE_REST"
@@ -396,16 +396,24 @@ class PetWidgetProvider : AppWidgetProvider() {
             hasPetImage: Boolean,
             blurLevel: Int,
         ) {
-            val light = glass && isLightWallpaper(app)
+            val light = isLightWallpaper(app)
             val darkIcons = light
             val level = blurLevel.coerceIn(0, PET_WIDGET_GLASS_LEVEL_COUNT - 1)
             val card = when {
-                !glass -> R.drawable.pet_widget_dashboard_card
+                !glass -> if (light) {
+                    R.drawable.pet_widget_dashboard_card_light
+                } else {
+                    R.drawable.pet_widget_dashboard_card
+                }
                 light -> PET_WIDGET_GLASS_CARD_LIGHT[level]
                 else -> PET_WIDGET_GLASS_CARD_DARK[level]
             }
             val button = when {
-                !glass -> R.drawable.pet_widget_action_button
+                !glass -> if (light) {
+                    R.drawable.pet_widget_action_button_light
+                } else {
+                    R.drawable.pet_widget_action_button
+                }
                 light -> PET_WIDGET_GLASS_BUTTON_LIGHT[level]
                 else -> PET_WIDGET_GLASS_BUTTON_DARK[level]
             }
