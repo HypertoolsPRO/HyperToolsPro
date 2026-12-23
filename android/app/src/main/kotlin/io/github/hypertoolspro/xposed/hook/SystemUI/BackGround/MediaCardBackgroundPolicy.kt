@@ -16,6 +16,10 @@ internal object MediaCardBackgroundPolicy {
     private const val MAX_BOUND_CARDS = 64
     private val boundCards = WeakHashMap<Any, Boolean>()
 
+    /** When pet transparency is on, the expanded pet panel keeps the stock, non-transparent material. */
+    @Volatile
+    internal var petTransparencyActive: Boolean = false
+
     // updateExpandedView receives the destination data before it replaces the card's child.
     fun bindExpandedCard(owner: Any, data: Any) {
         val viewGetter = if (owner.javaClass.name == FAKE_CONTENT) "getFakeView" else "getView"
@@ -35,6 +39,11 @@ internal object MediaCardBackgroundPolicy {
         ConfigManager.getBoolean(IslandMediaBackgroundConfig.KEY, IslandMediaBackgroundConfig.DEFAULT)
 
     fun usesSystemBackground(type: String?, owner: Any?): Boolean {
+        if (type == "EXPAND" && owner != null && petTransparencyActive &&
+            isPetSeparateContent(owner)
+        ) {
+            return true
+        }
         if (type != "EXPAND" || owner == null || overrideEnabled()) return false
         synchronized(boundCards) { boundCards[owner] }?.let { return it }
         val real = call(owner, "getRealView") ?: owner
@@ -49,6 +58,11 @@ internal object MediaCardBackgroundPolicy {
             view = view.parent as? View
         }
         return null
+    }
+
+    private fun isPetSeparateContent(owner: Any): Boolean {
+        val resolved = call(owner, "getRealView") ?: owner
+        return IslandBackgroundHook.contentIsSeparatePetIsland(resolved)
     }
 
     private fun isMedia(data: Any?): Boolean {

@@ -191,6 +191,7 @@ object IslandBackgroundHook : BaseHook() {
             CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY,
             CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_DEFAULT,
         ).coerceIn(0, CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_MAX)
+        MediaCardBackgroundPolicy.petTransparencyActive = petSeparateTransparency > 0
         hookDynamicClassLoaders(module)
         mainHandler.postDelayed({
             if (petSeparateTransparency > 0) applyPetSeparateBackgroundNow()
@@ -1140,7 +1141,7 @@ object IslandBackgroundHook : BaseHook() {
         return expanded == null || expanded.visibility != View.VISIBLE || expanded.alpha <= 0f
     }
 
-    private fun contentIsSeparatePetIsland(content: Any): Boolean {
+    internal fun contentIsSeparatePetIsland(content: Any): Boolean {
         val data = runCatching {
             content.javaClass.getMethod("getCurrentIslandData").invoke(content)
         }.getOrNull() ?: return false
@@ -1376,6 +1377,7 @@ object IslandBackgroundHook : BaseHook() {
             CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY,
             CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_DEFAULT,
         ).coerceIn(0, CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_MAX)
+        MediaCardBackgroundPolicy.petTransparencyActive = petSeparateTransparency > 0
         if (previous != petSeparateTransparency) {
             mainHandler.post {
                 if (petSeparateTransparency == 0) {
