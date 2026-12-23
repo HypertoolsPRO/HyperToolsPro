@@ -17,7 +17,6 @@ import io.github.hypertoolspro.compose.component.PreferenceSwitch
 import io.github.hypertoolspro.compose.component.SectionTitle
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.rememberBooleanPreference
-import io.github.hypertoolspro.compose.data.rememberLongPreference
 import io.github.hypertoolspro.compose.theme.DEFAULT_TOP_BAR_GLASS_ENABLED
 import io.github.hypertoolspro.compose.theme.DEFAULT_UI_GLASS_BLUR_RADIUS
 import io.github.hypertoolspro.compose.theme.DEFAULT_UI_GLASS_TRANSPARENCY
@@ -27,10 +26,7 @@ import io.github.hypertoolspro.compose.theme.LocalNavigationBarGlassSettings
 import io.github.hypertoolspro.compose.theme.LocalUiGlassSettings
 import io.github.hypertoolspro.compose.theme.MAX_UI_GLASS_BLUR_RADIUS
 import io.github.hypertoolspro.compose.theme.MAX_UI_GLASS_TRANSPARENCY
-import io.github.hypertoolspro.compose.theme.DEFAULT_PET_WIDGET_GLASS_BLUR
-import io.github.hypertoolspro.compose.theme.MAX_PET_WIDGET_GLASS_BLUR
 import io.github.hypertoolspro.compose.theme.PREF_TOP_BAR_GLASS_ENABLED
-import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_BLUR
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_HOME
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_ASSISTANT
 import io.github.hypertoolspro.compose.theme.UiGlassSettings
@@ -51,11 +47,6 @@ internal fun BlurEffectSettingsPage(prefs: FlutterPrefsRepository, onBack: () ->
     val petHomeGlass = rememberBooleanPreference(prefs, PREF_PET_WIDGET_GLASS_HOME, false)
     val petAssistantGlass = rememberBooleanPreference(prefs, PREF_PET_WIDGET_GLASS_ASSISTANT, false)
     val petWidgetGlass = petHomeGlass.value || petAssistantGlass.value
-    val petGlassBlur = rememberLongPreference(
-        prefs,
-        PREF_PET_WIDGET_GLASS_BLUR,
-        DEFAULT_PET_WIDGET_GLASS_BLUR,
-    )
     DetailPage(title = stringResource(R.string.blur_effect_settings), onBack = onBack) {
         // 顶栏只有开关，没有透明度 / 模糊半径调节。
         item {
@@ -120,34 +111,6 @@ internal fun BlurEffectSettingsPage(prefs: FlutterPrefsRepository, onBack: () ->
                     prefs.putBoolean(PREF_PET_WIDGET_GLASS_HOME, enabled)
                     prefs.putBoolean(PREF_PET_WIDGET_GLASS_ASSISTANT, enabled)
                     PetWidgetProvider.requestUpdate(context)
-                }
-                if (petWidgetGlass) {
-                    PreferenceSlider(
-                        title = stringResource(R.string.pet_widget_card_blur),
-                        summary = stringResource(R.string.pet_widget_card_blur_summary),
-                        icon = null,
-                        value = petGlassBlur.value.toFloat(),
-                        valueText = stringResource(
-                            R.string.percent_value,
-                            petGlassBlur.value.toInt(),
-                        ),
-                        valueRange = 0f..MAX_PET_WIDGET_GLASS_BLUR.toFloat(),
-                        steps = 19,
-                        resetVisible = petGlassBlur.value != DEFAULT_PET_WIDGET_GLASS_BLUR,
-                        onReset = {
-                            petGlassBlur.value = DEFAULT_PET_WIDGET_GLASS_BLUR
-                            prefs.putLong(PREF_PET_WIDGET_GLASS_BLUR, DEFAULT_PET_WIDGET_GLASS_BLUR)
-                            PetWidgetProvider.requestUpdate(context)
-                        },
-                        onValueChange = {
-                            petGlassBlur.value = it.roundToInt().toLong()
-                                .coerceIn(0L, MAX_PET_WIDGET_GLASS_BLUR)
-                        },
-                        onValueChangeFinished = {
-                            prefs.putLong(PREF_PET_WIDGET_GLASS_BLUR, petGlassBlur.value)
-                            PetWidgetProvider.requestUpdate(context)
-                        },
-                    )
                 }
             }
         }

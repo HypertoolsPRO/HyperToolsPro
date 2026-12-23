@@ -62,7 +62,6 @@ object PetWidgetLiquidGlassHook {
     private const val KEY_GLASS_MASTER = "pref_glass_effects_enabled"
     private const val KEY_GLASS_HOME = "pref_pet_widget_glass_home"
     private const val KEY_GLASS_ASSISTANT = "pref_pet_widget_glass_assistant"
-    private const val KEY_GLASS_BLUR = "pref_pet_widget_glass_blur"
 
     private val cardIds = intArrayOf(
         R.id.pet_widget_weather_card,
@@ -112,10 +111,10 @@ object PetWidgetLiquidGlassHook {
     }
 
     private fun decorate(host: AppWidgetHostView) {
-        val state = readGlassState(host) ?: return
+        readGlassState(host) ?: return
         context = WeakReference(host.context.applicationContext)
         val scene = WallpaperScene.obtain(host.context) ?: return
-        val spec = readSpec(state.blurLevel) ?: return
+        val spec = readSpec() ?: return
         val density = host.resources.displayMetrics.density
         val targets = ArrayList<Pair<View, Float>>(cardIds.size + buttonIds.size)
         for (id in cardIds) host.findViewById<View>(id)?.let { targets += it to 18f * density }
@@ -129,26 +128,23 @@ object PetWidgetLiquidGlassHook {
         }
     }
 
-    private data class WidgetGlassState(val blurLevel: Int)
+    private object WidgetGlassState
 
     private fun readGlassState(host: AppWidgetHostView): WidgetGlassState? {
         val marker = host.findViewById<TextView>(R.id.pet_widget_glass_state)?.text?.toString()
         if (marker != null) {
-            val parts = marker.split(':')
-            if (parts.firstOrNull() != "1") return null
-            val level = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 20) ?: return WidgetGlassState(10)
-            return WidgetGlassState(level)
+            if (marker.substringBefore(':') != "1") return null
+            return WidgetGlassState
         }
         // Kept for widgets inflated from a layout that predates the state marker.
         val master = ConfigManager.getBoolean("pref_glass_effects_enabled", true)
         val enabled = ConfigManager.getBoolean("pref_pet_widget_glass_home", false) ||
             ConfigManager.getBoolean("pref_pet_widget_glass_assistant", false)
         if (!master || !enabled) return null
-        val blur = ConfigManager.getInt("pref_pet_widget_glass_blur", 50).coerceIn(0, 100)
-        return WidgetGlassState((blur / 5).coerceIn(0, 20))
+        return WidgetGlassState
     }
 
-    private fun readSpec(blurLevel: Int): LiquidGlassSpec? {
+    private fun readSpec(): LiquidGlassSpec? {
         val material = readLiquidMaterial()
         return LiquidGlassSpec(
             edgeWidth = (material?.edgeThickness ?: 16).coerceIn(4, 40) / 100f,
@@ -164,7 +160,7 @@ object PetWidgetLiquidGlassHook {
             dispersion = (material?.dispersion ?: 18).coerceIn(0, 100) / 100f,
             tintColor = parseColor(material?.blendColor ?: "#FFFFFF"),
             tintAlpha = (material?.blendOpacity ?: 13).coerceIn(0, 100),
-            blurPercent = (blurLevel.coerceIn(0, 20) * 5),
+            blurPercent = 0,
         )
     }
 
@@ -205,7 +201,6 @@ object PetWidgetLiquidGlassHook {
             KEY_GLASS_MASTER,
             KEY_GLASS_HOME,
             KEY_GLASS_ASSISTANT,
-            KEY_GLASS_BLUR,
         )) {
             runCatching {
                 ConfigManager.addChangeListener(key) { mainHandler.post(refresh) }

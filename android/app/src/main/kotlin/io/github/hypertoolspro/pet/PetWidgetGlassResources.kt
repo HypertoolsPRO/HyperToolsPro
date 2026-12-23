@@ -100,6 +100,7 @@ internal val PET_WIDGET_GLASS_BUTTON_LIGHT = intArrayOf(
 )
 
 internal const val PET_WIDGET_GLASS_LEVEL_COUNT = 21
+internal const val PET_WIDGET_FIXED_GLASS_LEVEL = 0
 internal const val PET_WIDGET_GLASS_LEVEL_STEP = 5
 internal fun petWidgetGlassLevel(value: Long): Int {
     val step = (value.coerceIn(0, MAX_PET_WIDGET_GLASS_BLUR) / PET_WIDGET_GLASS_LEVEL_STEP).toInt()

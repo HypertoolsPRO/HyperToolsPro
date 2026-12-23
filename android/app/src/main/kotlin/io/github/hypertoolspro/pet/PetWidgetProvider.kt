@@ -18,10 +18,7 @@ import io.github.hypertoolspro.MainActivity
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.theme.PREF_GLASS_EFFECTS_ENABLED
-import io.github.hypertoolspro.compose.theme.DEFAULT_PET_WIDGET_GLASS_BLUR
-import io.github.hypertoolspro.compose.theme.MAX_PET_WIDGET_GLASS_BLUR
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_ASSISTANT
-import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_BLUR
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_HOME
 import java.util.concurrent.Executors
 
@@ -104,7 +101,7 @@ class PetWidgetProvider : AppWidgetProvider() {
         private const val TAG = "PetWidget"
         private const val ACTION_REFRESH = "io.github.hypertoolspro.pet.action.WIDGET_REFRESH"
         private const val KEY_WIDGET_VERSION = "widget_version"
-        private const val WIDGET_LAYOUT_REVISION = 12L
+        private const val WIDGET_LAYOUT_REVISION = 13L
         private const val ACTION_CARE_FEED = "io.github.hypertoolspro.pet.action.WIDGET_CARE_FEED"
         private const val ACTION_CARE_PLAY = "io.github.hypertoolspro.pet.action.WIDGET_CARE_PLAY"
         private const val ACTION_CARE_REST = "io.github.hypertoolspro.pet.action.WIDGET_CARE_REST"
@@ -260,11 +257,9 @@ class PetWidgetProvider : AppWidgetProvider() {
             val assistantGlass = prefs.getBoolean(PREF_PET_WIDGET_GLASS_ASSISTANT, false)
             // The desktop and negative-screen widgets share one blur control.
             val widgetGlass = homeGlass || assistantGlass
-            val glassBlur = prefs.getLong(
-                PREF_PET_WIDGET_GLASS_BLUR,
-                DEFAULT_PET_WIDGET_GLASS_BLUR,
-            ).coerceIn(0L, MAX_PET_WIDGET_GLASS_BLUR)
-            val blurLevel = petWidgetGlassLevel(glassBlur)
+            // The pet-card blur slider was removed; the card material is
+            // intentionally fixed at 0% (the live lens/highlight remain active).
+            val blurLevel = PET_WIDGET_FIXED_GLASS_LEVEL
             val cache = HashMap<Pair<Boolean, Int>, RemoteViews>()
             for (widgetId in ids) {
                 val glass = glassEnabled && widgetGlass
