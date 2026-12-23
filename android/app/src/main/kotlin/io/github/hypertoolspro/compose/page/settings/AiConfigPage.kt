@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.settings
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -199,7 +200,7 @@ internal fun AiConfigPage(
         item {
             SectionTitle(stringResource(R.string.ai_section))
             AppCard {
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = draft.enabled,
                     onCheckedChange = { enabled -> persistImmediate { it.copy(enabled = enabled) } },
                     title = stringResource(R.string.ai_enabled),
@@ -301,7 +302,7 @@ internal fun AiConfigPage(
                     insideMargin = ITEM_MARGIN,
                     onClick = { showCustomFields = true },
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = draft.promptInUser,
                     onCheckedChange = { enabled ->
                         persistImmediate { it.copy(promptInUser = enabled) }

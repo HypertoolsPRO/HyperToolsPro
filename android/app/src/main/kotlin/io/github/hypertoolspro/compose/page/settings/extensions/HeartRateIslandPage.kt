@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.settings.extensions
 
+import io.github.hypertoolspro.compose.component.appRadioButtonColors
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -211,7 +212,7 @@ internal fun HeartRateIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Un
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                         items(devices.value, key = { it.address }) { device ->
-                            RadioButtonPreference(
+                            RadioButtonPreference(radioButtonColors = appRadioButtonColors(),
                                 title = device.name,
                                 summary = device.address.takeIf { it != device.name },
                                 selected = selectedDraft.value == device.address,

@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.compose.component.imageVector
@@ -44,6 +45,7 @@ import io.github.hypertoolspro.compose.theme.PREF_MONET_ENABLED
 import io.github.hypertoolspro.compose.theme.PREF_THEME_MODE
 import io.github.hypertoolspro.compose.theme.PREF_THEME_SEED_COLOR
 import io.github.hypertoolspro.compose.theme.PREF_PREDICTIVE_BACK_MAX_TRANSLATION
+import io.github.hypertoolspro.pet.PetWidgetProvider
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.ColorPalette
@@ -67,6 +69,7 @@ internal fun ThemeSettingsPage(
     val selectedMode = rememberStringPreference(prefs, PREF_THEME_MODE, "system")
     val monetEnabled = rememberBooleanPreference(prefs, PREF_MONET_ENABLED, false)
     val themeColor = rememberLongPreference(prefs, PREF_THEME_SEED_COLOR, DEFAULT_THEME_COLOR)
+    val context = LocalContext.current
     val navigationBarStyle = rememberNavigationBarStyle(prefs)
     val glassEffectsEnabled = LocalGlassEffectsEnabled.current
     val predictiveBackMaxTranslation = rememberLongPreference(
@@ -143,6 +146,7 @@ internal fun ThemeSettingsPage(
                     checked = glassEffectsEnabled,
                 ) { enabled ->
                     prefs.putBoolean(PREF_GLASS_EFFECTS_ENABLED, enabled)
+                    PetWidgetProvider.requestUpdate(context)
                 }
                 AnimatedVisibility(
                     visible = glassEffectsEnabled,

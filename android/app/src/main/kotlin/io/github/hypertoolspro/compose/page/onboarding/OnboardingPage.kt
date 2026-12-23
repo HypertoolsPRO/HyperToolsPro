@@ -1,5 +1,7 @@
 package io.github.hypertoolspro.compose.page.onboarding
 
+import io.github.hypertoolspro.compose.component.appRadioButtonColors
+import io.github.hypertoolspro.compose.component.appCheckboxColors
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -613,7 +615,7 @@ private fun PrivacyPanel(
             .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(
+        Checkbox(colors = appCheckboxColors(),
             state = if (checked) ToggleableState.On else ToggleableState.Off,
             onClick = { onCheckedChange(!checked) },
         )
@@ -930,7 +932,7 @@ private fun NotificationStyleCard(
         BasicComponent(
             title = title,
             endActions = {
-                RadioButton(selected = selected, onClick = onClick)
+                RadioButton(colors = appRadioButtonColors(),selected = selected, onClick = onClick)
             },
         )
         preview?.let {

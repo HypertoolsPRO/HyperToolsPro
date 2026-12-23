@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.apps
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -256,7 +257,7 @@ internal fun NotificationChannelsPage(
                         }
                     },
                     actions = {
-                        Switch(
+                        Switch(colors = appSwitchColors(),
                             checked = appEnabled,
                             onCheckedChange = { enabled ->
                                 appEnabled = enabled
@@ -399,7 +400,7 @@ internal fun NotificationChannelsPage(
                                                         },
                                                     )
                                                 }
-                                                Switch(
+                                                Switch(colors = appSwitchColors(),
                                                     checked = channelEnabled,
                                                     enabled = appEnabled,
                                                     onCheckedChange = { toggleChannel(channel.id, it) },

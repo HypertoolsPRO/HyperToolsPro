@@ -611,12 +611,45 @@ internal object AssistantWidgetFeature {
             booleanField("autoLocate", true)
             booleanField("showAddSuccessToast", false)
             addWidget.invoke(controller, null, item)
+            val newWidgetId = runCatching {
+                itemInfoType.getField("appWidgetId").getInt(item)
+            }.getOrNull() ?: 0
+            if (markAssistantWidget(manager, newWidgetId)) {
+                PetWidgetProvider.requestUpdateFromAnotherProcess(context)
+            } else if (newWidgetId <= 0) {
+                content.postDelayed(
+                    { runCatching { hasPetWidget(content) } },
+                    1200L,
+                )
+            }
             Log.i(TAG, "auto-added pet widget to negative screen")
+        }
+
+        /**
+         * The widget provider lives in our app process and needs to know whether
+         * this instance is hosted by the home screen or the negative screen.
+         * The host can persist an arbitrary option bundle on the widget; the
+         * provider reads it back through AppWidgetManager.
+         */
+        private fun markAssistantWidget(manager: AppWidgetManager, appWidgetId: Int): Boolean {
+            if (appWidgetId <= 0) return false
+            val options = runCatching { manager.getAppWidgetOptions(appWidgetId) }.getOrNull()
+            if (options?.getBoolean(CatDenSettings.WIDGET_ASSISTANT_OPTION, false) == true) return false
+            return runCatching {
+                manager.updateAppWidgetOptions(
+                    appWidgetId,
+                    Bundle().apply { putBoolean(CatDenSettings.WIDGET_ASSISTANT_OPTION, true) },
+                )
+                true
+            }.getOrDefault(false)
         }
 
         private fun hasPetWidget(content: View): Boolean {
             val containers = runCatching { getWidgetContainers.invoke(content) as? List<*> }
                 .getOrNull() ?: return false
+            var found = false
+            var marked = false
+            val manager = runCatching { AppWidgetManager.getInstance(content.context) }.getOrNull()
             for (container in containers) {
                 val widgets = runCatching { getAllWidgets.invoke(container) as? List<*> }
                     .getOrNull() ?: continue
@@ -627,10 +660,21 @@ internal object AssistantWidgetFeature {
                     val packageName = runCatching {
                         info?.javaClass?.getField("appPackageName")?.get(info) as? String
                     }.getOrNull()
-                    if (packageName == TARGET) return true
+                    if (packageName == TARGET) {
+                        found = true
+                        val widgetId = runCatching {
+                            info?.javaClass?.getField("appWidgetId")?.getInt(info)
+                        }.getOrNull() ?: 0
+                        if (manager != null && markAssistantWidget(manager, widgetId)) {
+                            marked = true
+                        }
+                    }
                 }
             }
-            return false
+            if (marked) {
+                runCatching { PetWidgetProvider.requestUpdateFromAnotherProcess(content.context) }
+            }
+            return found
         }
 
         private fun addLabel(): String = when (Locale.getDefault().language) {

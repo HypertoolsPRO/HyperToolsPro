@@ -1,5 +1,7 @@
 package io.github.hypertoolspro.compose.page
 
+import io.github.hypertoolspro.compose.component.appCheckboxColors
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -639,12 +641,12 @@ private fun AppRow(
             endActions = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selectionMode) {
-                        Checkbox(
+                        Checkbox(colors = appCheckboxColors(),
                             state = if (selected) ToggleableState.On else ToggleableState.Off,
                             onClick = onClick,
                         )
                     } else {
-                        Switch(checked = enabled, onCheckedChange = onEnabledChange)
+                        Switch(colors = appSwitchColors(),checked = enabled, onCheckedChange = onEnabledChange)
                         Icon(
                             imageVector = MiuixIcons.Symbol.ChevronForward.imageVector,
                             contentDescription = null,

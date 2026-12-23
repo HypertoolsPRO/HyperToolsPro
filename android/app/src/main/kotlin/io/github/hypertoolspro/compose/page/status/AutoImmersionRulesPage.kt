@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.status
 
+import io.github.hypertoolspro.compose.component.appCheckboxColors
 import io.github.hypertoolspro.AppTextUi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -226,7 +227,7 @@ internal fun AutoImmersionRulesPage(
                     BasicComponent(
                         onClick = { toggle(activity) },
                         startAction = {
-                            Checkbox(
+                            Checkbox(colors = appCheckboxColors(),
                                 state = if (checked) {
                                     androidx.compose.ui.state.ToggleableState.On
                                 } else {

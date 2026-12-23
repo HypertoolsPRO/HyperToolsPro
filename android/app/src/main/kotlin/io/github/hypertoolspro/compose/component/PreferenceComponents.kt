@@ -76,6 +76,7 @@ internal fun PreferenceSwitch(
         enabled = enabled,
         startAction = icon?.let { image -> { SettingsIcon(image) } },
         insideMargin = insideMargin,
+        switchColors = appSwitchColors(),
         onCheckedChange = onCheckedChange,
     )
 }
@@ -324,6 +325,7 @@ internal fun PreferenceSlider(
         },
         startAction = icon?.let { image -> { SettingsIcon(image) } },
         insideMargin = SettingsItemMargin,
+        sliderColors = appSliderColors(),
         onClick = { showInputDialog = true },
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,

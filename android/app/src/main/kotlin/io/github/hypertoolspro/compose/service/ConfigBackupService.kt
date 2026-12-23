@@ -14,6 +14,8 @@ import io.github.hypertoolspro.compose.theme.PREF_CARD_GLASS_BLUR_RADIUS
 import io.github.hypertoolspro.compose.theme.PREF_CARD_GLASS_ENABLED
 import io.github.hypertoolspro.compose.theme.PREF_CARD_GLASS_TRANSPARENCY
 import io.github.hypertoolspro.compose.theme.PREF_GLASS_EFFECTS_ENABLED
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_HOME
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_ASSISTANT
 import io.github.hypertoolspro.compose.theme.PREF_NAVIGATION_BAR_GLASS_BLUR_RADIUS
 import io.github.hypertoolspro.compose.theme.PREF_NAVIGATION_BAR_GLASS_ENABLED
 import io.github.hypertoolspro.compose.theme.PREF_NAVIGATION_BAR_GLASS_TRANSPARENCY
@@ -121,7 +123,8 @@ internal object ConfigBackupService {
                     CatDenSettings.WIDGET_HOME_ENABLED, CatDenSettings.WIDGET_ASSISTANT_ENABLED,
                     CatDenSettings.WIDGET_ACTIVE,
                     PREF_GLASS_EFFECTS_ENABLED, PREF_UI_GLASS_ENABLED, PREF_CARD_GLASS_ENABLED,
-                    PREF_NAVIGATION_BAR_GLASS_ENABLED, IslandMediaBackgroundConfig.KEY ->
+                    PREF_NAVIGATION_BAR_GLASS_ENABLED, PREF_PET_WIDGET_GLASS_HOME,
+                    PREF_PET_WIDGET_GLASS_ASSISTANT, IslandMediaBackgroundConfig.KEY ->
                         value as? Boolean ?: throw InvalidConfigException()
                     CatDenSettings.DISPLAY_MODE -> CatDenSettings.displayMode(value as? String ?: throw InvalidConfigException())
                     CatDenSettings.FIXED_WIDTH -> (value as? Number)?.toLong()

@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.settings
 
+import io.github.hypertoolspro.compose.component.appCheckboxColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -196,7 +197,7 @@ internal fun PrivacyIslandPage(
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     PrivacyPermission.entries.forEach { permission ->
                         val checked = permission in draft
-                        CheckboxPreference(
+                        CheckboxPreference(checkboxColors = appCheckboxColors(),
                             title = stringResource(permission.labelRes),
                             checked = checked,
                             enabled = !checked || draft.size > 1,

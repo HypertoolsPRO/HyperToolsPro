@@ -189,7 +189,7 @@ private fun SamplingSlider(
                 onClick = onReset,
             )
         }
-        Slider(
+        Slider(colors = appSliderColors(),
             value = value,
             onValueChange = onValueChange,
             valueRange = range,

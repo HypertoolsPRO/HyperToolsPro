@@ -3,10 +3,8 @@ package com.dsh.pillmaster;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
@@ -75,11 +73,7 @@ final class PreviewView extends View {
             autoAlpha = 1f;
         }
 
-        paint.setShader(new LinearGradient(0, 0, w, h,
-                Ui.PREVIEW_TOP, Ui.PREVIEW_BOTTOM, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, w, h, paint);
-        paint.setShader(null);
-
+        // 外层卡片交给 AppCard 的玻璃底层；这里只保留演示所需的假壁纸。
         // 假壁纸：一团柔光 + 底部压暗，方便看“融入”效果
         paint.setColor(Ui.NIGHT ? 0x1A7FB8FF : 0x1A6EA8FF);
         canvas.drawCircle(w * 0.78f, h * 0.24f, w * 0.3f, paint);

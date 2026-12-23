@@ -514,6 +514,10 @@
     <string name="blur_effect_cards_section">卡片</string>
     <string name="card_glass_effect">卡片模糊（实验性）</string>
     <string name="card_glass_effect_summary">建议搭配壁纸功能使用</string>
+    <string name="blur_effect_pet_widget_section">小宠卡片</string>
+    <string name="pet_widget_home_glass">桌面小宠卡片模糊</string>
+    <string name="pet_widget_assistant_glass">负一屏小宠卡片模糊</string>
+    <string name="pet_widget_glass_effect_summary">模块内仿毛玻璃效果，字体颜色自动适配壁纸明暗</string>
     <string name="wallpaper">壁纸</string>
     <string name="wallpaper_choose_image">选择图片</string>
     <string name="wallpaper_remove">移除壁纸</string>

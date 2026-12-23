@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.settings.extensions.homeassistant
 
+import io.github.hypertoolspro.compose.component.appCheckboxColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -111,7 +112,7 @@ internal fun HaEntityPickerDialog(
                                 insideMargin = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                                 onClick = { onSelected(entity) },
                                 endActions = {
-                                    Checkbox(state = if (entity.entityId == selectedEntityId) ToggleableState.On else ToggleableState.Off, onClick = { onSelected(entity) })
+                                    Checkbox(colors = appCheckboxColors(),state = if (entity.entityId == selectedEntityId) ToggleableState.On else ToggleableState.Off, onClick = { onSelected(entity) })
                                 },
                             )
                         }
@@ -178,7 +179,7 @@ internal fun HaAttributePickerDialog(
                             insideMargin = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                             onClick = { onSelected(if (isState) "" else name) },
                             endActions = {
-                                Checkbox(state = if (selected) ToggleableState.On else ToggleableState.Off, onClick = { onSelected(if (isState) "" else name) })
+                                Checkbox(colors = appCheckboxColors(),state = if (selected) ToggleableState.On else ToggleableState.Off, onClick = { onSelected(if (isState) "" else name) })
                             },
                         )
                     }

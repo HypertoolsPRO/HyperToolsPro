@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.settings.extensions.homeassistant
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.KeyboardOptions
@@ -200,13 +201,13 @@ internal fun HomeAssistantSubscriptionSheet(
             item {
                 SmallTitle(stringResource(R.string.ha_island_config))
                 AppCard(modifier = Modifier.fillMaxWidth(), colors = haCardColors()) {
-                    SwitchPreference(title = stringResource(R.string.ha_island_config), summary = null, checked = draft.islandEnabled, insideMargin = SettingsItemMargin, onCheckedChange = { draft = draft.copy(islandEnabled = it) })
+                    SwitchPreference(switchColors = appSwitchColors(),title = stringResource(R.string.ha_island_config), summary = null, checked = draft.islandEnabled, insideMargin = SettingsItemMargin, onCheckedChange = { draft = draft.copy(islandEnabled = it) })
                     // 关掉超级岛时把它的整块配置一起收起（与渠道设置页同款出现/消失动画）。
                     AnimatedVisibility(visible = draft.islandEnabled) {
                         Column {
-                            SwitchPreference(title = stringResource(R.string.ha_island_first_float), summary = stringResource(R.string.ha_island_first_float_summary), checked = draft.islandFirstFloat, insideMargin = SettingsItemMargin, onCheckedChange = { draft = draft.copy(islandFirstFloat = it) })
+                            SwitchPreference(switchColors = appSwitchColors(),title = stringResource(R.string.ha_island_first_float), summary = stringResource(R.string.ha_island_first_float_summary), checked = draft.islandFirstFloat, insideMargin = SettingsItemMargin, onCheckedChange = { draft = draft.copy(islandFirstFloat = it) })
                             PreferenceDropdown(title = stringResource(R.string.ha_island_carousel_interval), summary = null, icon = null, items = listOf(1, 3, 5, 10, 15, 30).map { stringResource(R.string.ha_seconds, it) }, selectedIndex = listOf(1, 3, 5, 10, 15, 30).indexOf(draft.islandCarouselInterval).coerceAtLeast(0)) { draft = draft.copy(islandCarouselInterval = listOf(1, 3, 5, 10, 15, 30)[it]) }
-                            SwitchPreference(title = stringResource(R.string.ha_show_island_icon), summary = null, checked = draft.showIslandIcon, insideMargin = SettingsItemMargin, onCheckedChange = { draft = draft.copy(showIslandIcon = it) })
+                            SwitchPreference(switchColors = appSwitchColors(),title = stringResource(R.string.ha_show_island_icon), summary = null, checked = draft.showIslandIcon, insideMargin = SettingsItemMargin, onCheckedChange = { draft = draft.copy(showIslandIcon = it) })
                             // 岛图标来源：默认跟随实体（自动读 mdi 图标），也可以换成自定义图片。
                             AnimatedVisibility(visible = draft.showIslandIcon) {
                                 Column {
@@ -234,7 +235,7 @@ internal fun HomeAssistantSubscriptionSheet(
             item {
                 SmallTitle(stringResource(R.string.ha_focus_notification))
                 AppCard(modifier = Modifier.fillMaxWidth(), colors = haCardColors()) {
-                    SwitchPreference(title = stringResource(R.string.ha_focus_notification), summary = stringResource(R.string.ha_focus_notification_summary), checked = draft.focusEnabled, insideMargin = SettingsItemMargin, onCheckedChange = { draft = draft.copy(focusEnabled = it) })
+                    SwitchPreference(switchColors = appSwitchColors(),title = stringResource(R.string.ha_focus_notification), summary = stringResource(R.string.ha_focus_notification_summary), checked = draft.focusEnabled, insideMargin = SettingsItemMargin, onCheckedChange = { draft = draft.copy(focusEnabled = it) })
                     AnimatedVisibility(visible = draft.focusEnabled) {
                         Column {
                             PreferenceDropdown(

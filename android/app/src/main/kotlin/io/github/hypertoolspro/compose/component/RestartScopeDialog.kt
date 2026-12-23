@@ -213,7 +213,7 @@ private fun RestartScopeRow(
             style = MiuixTheme.textStyles.headline1,
         )
         Spacer(Modifier.width(12.dp))
-        Checkbox(
+        Checkbox(colors = appCheckboxColors(),
             state = ToggleableState(checked),
             onClick = onClick,
             enabled = enabled,

@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.settings.extensions.homeassistant
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -420,7 +421,7 @@ private fun SubscriptionRow(
         title = title,
         summary = null,
         endActions = {
-            Switch(
+            Switch(colors = appSwitchColors(),
                 checked = subscription.enabled,
                 onCheckedChange = onToggle,
                 enabled = enabled,

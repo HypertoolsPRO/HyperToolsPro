@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.apps
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -58,14 +59,14 @@ internal fun MediaNotificationPage(
         item {
             SectionTitle(stringResource(R.string.media_notification))
             AppCard {
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = draft.enabled,
                     onCheckedChange = { updateSettings(draft.copy(enabled = it)) },
                     title = stringResource(R.string.media_notification),
                     summary = stringResource(R.string.media_notification_disabled_summary),
                     insideMargin = MEDIA_ITEM_MARGIN,
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = draft.showIsland,
                     onCheckedChange = {
                         updateSettings(
@@ -77,7 +78,7 @@ internal fun MediaNotificationPage(
                     enabled = draft.enabled,
                     insideMargin = MEDIA_ITEM_MARGIN,
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = draft.normalNotification,
                     onCheckedChange = {
                         updateSettings(

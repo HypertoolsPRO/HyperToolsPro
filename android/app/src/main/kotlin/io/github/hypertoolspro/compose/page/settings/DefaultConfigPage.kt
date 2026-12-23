@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.settings
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -91,42 +92,42 @@ internal fun DefaultConfigPage(
         item {
             SectionTitle(stringResource(R.string.behavior))
             AppCard {
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = settings.firstFloat,
                     onCheckedChange = { update(settings.copy(firstFloat = it)) },
                     title = stringResource(R.string.first_float),
                     summary = stringResource(R.string.first_float_summary),
                     insideMargin = DEFAULT_ITEM_MARGIN,
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = settings.aodText,
                     onCheckedChange = { update(settings.copy(aodText = it)) },
                     title = stringResource(R.string.aod_text),
                     summary = stringResource(R.string.aod_text_summary),
                     insideMargin = DEFAULT_ITEM_MARGIN,
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = settings.enableFloat,
                     onCheckedChange = { update(settings.copy(enableFloat = it)) },
                     title = stringResource(R.string.update_float),
                     summary = stringResource(R.string.update_float_summary),
                     insideMargin = DEFAULT_ITEM_MARGIN,
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = settings.focusNotification,
                     onCheckedChange = { update(settings.copy(focusNotification = it)) },
                     title = stringResource(R.string.focus_notification),
                     summary = stringResource(R.string.focus_notification_summary),
                     insideMargin = DEFAULT_ITEM_MARGIN,
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = settings.suppressHeadsUp,
                     onCheckedChange = { update(settings.copy(suppressHeadsUp = it)) },
                     title = stringResource(R.string.suppress_heads_up_notification),
                     summary = stringResource(R.string.suppress_heads_up_notification_summary),
                     insideMargin = DEFAULT_ITEM_MARGIN,
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = settings.restoreLockscreen,
                     onCheckedChange = { update(settings.copy(restoreLockscreen = it)) },
                     title = stringResource(R.string.restore_lockscreen),
@@ -147,7 +148,7 @@ internal fun DefaultConfigPage(
         item {
             SectionTitle(stringResource(R.string.appearance))
             AppCard {
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = settings.marquee,
                     onCheckedChange = { update(settings.copy(marquee = it)) },
                     title = stringResource(R.string.marquee_channel),
@@ -165,14 +166,14 @@ internal fun DefaultConfigPage(
                         update(settings.copy(marqueeAutoHide = marqueeAutoHideValues[index]))
                     },
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = settings.dynamicHighlightColor,
                     onCheckedChange = { update(settings.copy(dynamicHighlightColor = it)) },
                     title = stringResource(R.string.dynamic_highlight_color),
                     summary = stringResource(R.string.dynamic_highlight_color_summary),
                     insideMargin = DEFAULT_ITEM_MARGIN,
                 )
-                SwitchPreference(
+                SwitchPreference(switchColors = appSwitchColors(),
                     checked = settings.showIslandIcon,
                     onCheckedChange = { update(settings.copy(showIslandIcon = it)) },
                     title = stringResource(R.string.island_icon),
@@ -210,7 +211,7 @@ internal fun DefaultConfigPage(
                     },
                 )
                 AnimatedVisibility(visible = settings.outerGlow != GLOW_OFF) {
-                    SwitchPreference(
+                    SwitchPreference(switchColors = appSwitchColors(),
                         checked = settings.forceOuterGlow,
                         onCheckedChange = { update(settings.copy(forceOuterGlow = it)) },
                         title = stringResource(R.string.force_outer_glow),
@@ -245,7 +246,7 @@ internal fun DefaultConfigPage(
                     },
                 )
                 AnimatedVisibility(visible = settings.islandOuterGlow != GLOW_OFF) {
-                    SwitchPreference(
+                    SwitchPreference(switchColors = appSwitchColors(),
                         checked = settings.forceIslandOuterGlow,
                         onCheckedChange = { update(settings.copy(forceIslandOuterGlow = it)) },
                         title = stringResource(R.string.force_outer_glow),

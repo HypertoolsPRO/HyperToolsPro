@@ -2,11 +2,9 @@ package com.dsh.pillmaster;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.view.View;
 
 /**
@@ -46,15 +44,11 @@ final class CutoutPreviewView extends View {
         }
         boolean landscape = cfg.hideCutout;
 
-        // 外侧：预览卡整体圆角 + 渐变底
+        // 外侧：让 AppCard 的模糊底层透出来，预览本身不再压一层不透明渐变。
         outerPath.reset();
         outerPath.addRoundRect(new RectF(0, 0, w, h), dp(18), dp(18), Path.Direction.CW);
         canvas.save();
         canvas.clipPath(outerPath);
-        p.setShader(new LinearGradient(0, 0, w, h,
-                Ui.PREVIEW_TOP, Ui.PREVIEW_BOTTOM, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, w, h, p);
-        p.setShader(null);
 
         // 屏幕外框：按真机比例给更大的外侧圆角
         if (landscape) {
@@ -67,7 +61,7 @@ final class CutoutPreviewView extends View {
         screenPath.addRoundRect(screen, sr, sr, Path.Direction.CW);
 
         p.setShadowLayer(dp(10), 0, dp(4), 0x33000000);
-        p.setColor(Ui.NIGHT ? 0xFF1A1E25 : 0xFFFFFFFF);
+        p.setColor(Ui.NIGHT ? 0xCC1A1E25 : 0xCCFFFFFF);
         canvas.drawRoundRect(screen, sr, sr, p);
         p.clearShadowLayer();
 

@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.apps.toast
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -513,7 +514,7 @@ private fun BooleanField(
             onChange = onChange,
         )
     } else {
-        SwitchPreference(
+        SwitchPreference(switchColors = appSwitchColors(),
             checked = value == true,
             onCheckedChange = { onChange(it) },
             title = title,
@@ -541,7 +542,7 @@ private fun TriSwitchField(
             onChange = onChange,
         )
     } else {
-        SwitchPreference(
+        SwitchPreference(switchColors = appSwitchColors(),
             checked = value == TRI_ON,
             onCheckedChange = { onChange(if (it) TRI_ON else TRI_OFF) },
             title = title,

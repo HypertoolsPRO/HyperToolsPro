@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.component.AppCard
@@ -26,7 +27,10 @@ import io.github.hypertoolspro.compose.theme.LocalUiGlassSettings
 import io.github.hypertoolspro.compose.theme.MAX_UI_GLASS_BLUR_RADIUS
 import io.github.hypertoolspro.compose.theme.MAX_UI_GLASS_TRANSPARENCY
 import io.github.hypertoolspro.compose.theme.PREF_TOP_BAR_GLASS_ENABLED
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_HOME
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_ASSISTANT
 import io.github.hypertoolspro.compose.theme.UiGlassSettings
+import io.github.hypertoolspro.pet.PetWidgetProvider
 import kotlin.math.roundToInt
 
 @Composable
@@ -39,6 +43,9 @@ internal fun BlurEffectSettingsPage(prefs: FlutterPrefsRepository, onBack: () ->
         PREF_TOP_BAR_GLASS_ENABLED,
         DEFAULT_TOP_BAR_GLASS_ENABLED,
     )
+    val context = LocalContext.current
+    val petHomeGlass = rememberBooleanPreference(prefs, PREF_PET_WIDGET_GLASS_HOME, false)
+    val petAssistantGlass = rememberBooleanPreference(prefs, PREF_PET_WIDGET_GLASS_ASSISTANT, false)
     DetailPage(title = stringResource(R.string.blur_effect_settings), onBack = onBack) {
         // 顶栏只有开关，没有透明度 / 模糊半径调节。
         item {
@@ -87,6 +94,31 @@ internal fun BlurEffectSettingsPage(prefs: FlutterPrefsRepository, onBack: () ->
                     title = stringResource(R.string.card_glass_effect),
                     summary = stringResource(R.string.card_glass_effect_summary),
                 )
+            }
+        }
+        item {
+            SectionTitle(stringResource(R.string.blur_effect_pet_widget_section))
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                PreferenceSwitch(
+                    title = stringResource(R.string.pet_widget_home_glass),
+                    summary = stringResource(R.string.pet_widget_glass_effect_summary),
+                    icon = null,
+                    checked = petHomeGlass.value,
+                ) { enabled ->
+                    petHomeGlass.value = enabled
+                    prefs.putBoolean(PREF_PET_WIDGET_GLASS_HOME, enabled)
+                    PetWidgetProvider.requestUpdate(context)
+                }
+                PreferenceSwitch(
+                    title = stringResource(R.string.pet_widget_assistant_glass),
+                    summary = stringResource(R.string.pet_widget_glass_effect_summary),
+                    icon = null,
+                    checked = petAssistantGlass.value,
+                ) { enabled ->
+                    petAssistantGlass.value = enabled
+                    prefs.putBoolean(PREF_PET_WIDGET_GLASS_ASSISTANT, enabled)
+                    PetWidgetProvider.requestUpdate(context)
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.status
 
+import io.github.hypertoolspro.compose.component.appCheckboxColors
 import io.github.hypertoolspro.AppTextUi
 import android.content.Context
 import android.content.Intent
@@ -825,7 +826,7 @@ private fun AutoImmersionAppCard(
             },
             endActions = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
+                    Checkbox(colors = appCheckboxColors(),
                         state = if (recordSelected) ToggleableState.On else ToggleableState.Off,
                         onClick = { if (enabled) onToggleRecord(!recordSelected) },
                         enabled = enabled,

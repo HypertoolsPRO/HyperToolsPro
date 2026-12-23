@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.settings
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -144,7 +145,7 @@ private fun HookSwitchRow(
         forceDisabled -> HookDisabledColor
         else -> HookEnabledColor
     }
-    SwitchPreference(
+    SwitchPreference(switchColors = appSwitchColors(),
         title = name,
         summary = if (enabled && forceDisabled) disabledSummary else null,
         checked = forceDisabled,

@@ -1,11 +1,14 @@
 package io.github.hypertoolspro.pet
 
 import android.app.PendingIntent
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
@@ -14,6 +17,9 @@ import android.widget.RemoteViews
 import io.github.hypertoolspro.MainActivity
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
+import io.github.hypertoolspro.compose.theme.PREF_GLASS_EFFECTS_ENABLED
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_ASSISTANT
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_HOME
 import java.util.concurrent.Executors
 
 /** Home-screen / negative-screen widget for the currently selected pet. */
@@ -212,6 +218,17 @@ class PetWidgetProvider : AppWidgetProvider() {
         }
 
         /**
+         * Ask the provider to rebuild its RemoteViews from another process (for
+         * example the negative-screen assistant after it marks a widget host).
+         */
+        fun requestUpdateFromAnotherProcess(context: Context) {
+            val intent = Intent(ACTION_REFRESH).setComponent(
+                ComponentName("io.github.hypertoolspro", PetWidgetProvider::class.java.name),
+            )
+            context.sendBroadcast(intent)
+        }
+
+        /**
          * Avoid rebuilding the (large) frame RemoteViews on every app launch.
          * One refresh per installed version still ensures an upgraded widget
          * picks up a changed layout; ordinary config changes already refresh
@@ -233,12 +250,21 @@ class PetWidgetProvider : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, PetWidgetProvider::class.java))
             if (ids.isEmpty()) return
-            // Both widget instances show the same pet/weather data. Build the
-            // RemoteViews once and let the system fan it out to all instances.
-            manager.updateAppWidget(ids, buildViews(context))
+            val prefs = FlutterPrefsRepository(context)
+            val glassEnabled = prefs.getBoolean(PREF_GLASS_EFFECTS_ENABLED, true)
+            val homeGlass = prefs.getBoolean(PREF_PET_WIDGET_GLASS_HOME, false)
+            val assistantGlass = prefs.getBoolean(PREF_PET_WIDGET_GLASS_ASSISTANT, false)
+            val cache = HashMap<Boolean, RemoteViews>()
+            for (widgetId in ids) {
+                val assistant = manager.getAppWidgetOptions(widgetId)
+                    .getBoolean(CatDenSettings.WIDGET_ASSISTANT_OPTION, false)
+                val glass = glassEnabled && if (assistant) assistantGlass else homeGlass
+                val views = cache.getOrPut(glass) { buildViews(context, glass) }
+                manager.updateAppWidget(widgetId, views)
+            }
         }
 
-        private fun buildViews(context: Context): RemoteViews {
+        private fun buildViews(context: Context, glass: Boolean): RemoteViews {
             val app = context.applicationContext
             val views = RemoteViews(app.packageName, R.layout.pet_widget_v2)
             val prefs = FlutterPrefsRepository(app)
@@ -253,6 +279,7 @@ class PetWidgetProvider : AppWidgetProvider() {
                 state.nickname?.takeIf(String::isNotBlank) ?: model?.name?.takeIf(String::isNotBlank) ?: title
             }
             val active = prefs.getBoolean(CatDenSettings.WIDGET_ACTIVE, CatDenSettings.WIDGET_ACTIVE_DEFAULT)
+            var hasPetImage = false
             if (!active || state == null) PetWidgetFrameCache.clear()
             val frames = if (active && state != null && model != null && isPetModelId(id)) {
                 PetWidgetFrameCache.frames(app, id)
@@ -260,6 +287,7 @@ class PetWidgetProvider : AppWidgetProvider() {
                 emptyList()
             }
             if (frames.isNotEmpty()) {
+                hasPetImage = true
                 val count = minOf(frames.size, FRAME_IDS.size)
                 for (index in 0 until count) {
                     views.setImageViewBitmap(FRAME_IDS[index], frames[index])
@@ -273,6 +301,7 @@ class PetWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.pet_widget_flipper, View.GONE)
                 views.setViewVisibility(R.id.pet_widget_image, View.VISIBLE)
                 if (thumbnail != null) {
+                    hasPetImage = true
                     views.setImageViewBitmap(R.id.pet_widget_image, thumbnail)
                 } else {
                     views.setImageViewResource(R.id.pet_widget_image, R.drawable.ic_pet_widget_placeholder)
@@ -281,6 +310,7 @@ class PetWidgetProvider : AppWidgetProvider() {
             }
             val info = PetWidgetInfoProvider.get(app)
             val weather = info.weather
+            val weatherCondition = weather.condition
             views.setTextViewText(
                 R.id.pet_widget_weather_city,
                 weather.location.ifBlank { app.getString(R.string.keep_island_category_weather) },
@@ -343,7 +373,116 @@ class PetWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.pet_widget_play, careIntent(app, ACTION_CARE_PLAY, REQUEST_PLAY))
                 views.setOnClickPendingIntent(R.id.pet_widget_rest, careIntent(app, ACTION_CARE_REST, REQUEST_REST))
             }
+            applyStyle(app, views, calendar, weatherCondition, glass, hasPetImage)
             return views
+        }
+
+        private fun applyStyle(
+            app: Context,
+            views: RemoteViews,
+            calendar: PetWidgetCalendarContent,
+            weatherCondition: String,
+            glass: Boolean,
+            hasPetImage: Boolean,
+        ) {
+            val light = glass && isLightWallpaper(app)
+            val darkIcons = light
+            val shell = when {
+                glass && light -> R.drawable.pet_widget_glass_shell_light
+                glass -> R.drawable.pet_widget_glass_shell_dark
+                else -> android.R.color.transparent
+            }
+            val card = when {
+                glass && light -> R.drawable.pet_widget_glass_card_light
+                glass -> R.drawable.pet_widget_glass_card_dark
+                else -> R.drawable.pet_widget_dashboard_card
+            }
+            val button = when {
+                glass && light -> R.drawable.pet_widget_glass_button_light
+                glass -> R.drawable.pet_widget_glass_button_dark
+                else -> R.drawable.pet_widget_action_button
+            }
+            views.setInt(R.id.pet_widget_root, "setBackgroundResource", shell)
+            views.setInt(R.id.pet_widget_weather_card, "setBackgroundResource", card)
+            views.setInt(R.id.pet_widget_calendar_card, "setBackgroundResource", card)
+            val actionIds = intArrayOf(
+                R.id.pet_widget_feed,
+                R.id.pet_widget_play,
+                R.id.pet_widget_rest,
+            )
+            for (actionId in actionIds) {
+                views.setInt(actionId, "setBackgroundResource", button)
+            }
+
+            val name = if (light) 0xFF14202E.toInt() else 0xFFDEE4EC.toInt()
+            val secondary = if (light) 0xFF42526B.toInt() else 0xFFC4CEDA.toInt()
+            val time = if (light) 0xFF14202E.toInt() else 0xFFD5DDE8.toInt()
+            val weatherCity = if (light) 0xFF4B5A6D.toInt() else 0xFFBCC9D9.toInt()
+            val weatherTemperature = if (light) 0xFF1D2935.toInt() else 0xFFDDE5EF.toInt()
+            val weatherSubtitle = if (light) 0xFF58697F.toInt() else 0xFFAEBCCD.toInt()
+            val calendarYear = if (light) 0xFF334155.toInt() else 0xFFD6DFEA.toInt()
+            val calendarLunar = if (light) 0xFF5C6B7E.toInt() else 0xFFA9B8CA.toInt()
+            val weekday = if (light) 0xFF68788D.toInt() else 0xFF9FAFC4.toInt()
+            val date = if (light) 0xFF2A394D.toInt() else CALENDAR_DATE_COLOR
+            val action = if (light) 0xFF1F2937.toInt() else 0xFFD9E2EC.toInt()
+
+            views.setTextColor(R.id.pet_widget_name, name)
+            views.setTextColor(R.id.pet_widget_stats, secondary)
+            views.setTextColor(R.id.pet_widget_time, time)
+            views.setTextColor(R.id.pet_widget_weather_city, weatherCity)
+            views.setTextColor(R.id.pet_widget_weather_temperature, weatherTemperature)
+            views.setTextColor(R.id.pet_widget_weather_subtitle, weatherSubtitle)
+            views.setTextColor(R.id.pet_widget_calendar_year, calendarYear)
+            views.setTextColor(R.id.pet_widget_calendar_lunar, calendarLunar)
+            for (index in 0..6) {
+                views.setTextColor(CALENDAR_WEEKDAY_IDS[index], weekday)
+                views.setTextColor(
+                    CALENDAR_DATE_IDS[index],
+                    if (index == calendar.todayIndex) CALENDAR_TODAY_COLOR else date,
+                )
+            }
+            for (actionId in actionIds) {
+                views.setTextColor(actionId, action)
+            }
+
+            views.setImageViewResource(
+                R.id.pet_widget_weather_icon,
+                weatherIconRes(weatherCondition, darkIcons),
+            )
+            views.setTextViewCompoundDrawablesRelative(
+                R.id.pet_widget_feed,
+                if (darkIcons) R.drawable.ic_pet_widget_feed_dark else R.drawable.ic_pet_widget_feed,
+                0, 0, 0,
+            )
+            views.setTextViewCompoundDrawablesRelative(
+                R.id.pet_widget_play,
+                if (darkIcons) R.drawable.ic_pet_widget_play_dark else R.drawable.ic_pet_widget_play,
+                0, 0, 0,
+            )
+            views.setTextViewCompoundDrawablesRelative(
+                R.id.pet_widget_rest,
+                if (darkIcons) R.drawable.ic_pet_widget_rest_dark else R.drawable.ic_pet_widget_rest,
+                0, 0, 0,
+            )
+            if (!hasPetImage) {
+                views.setImageViewResource(
+                    R.id.pet_widget_image,
+                    if (darkIcons) R.drawable.ic_pet_widget_placeholder_dark
+                    else R.drawable.ic_pet_widget_placeholder,
+                )
+            }
+        }
+
+        private fun isLightWallpaper(app: Context): Boolean {
+            val hints = runCatching {
+                WallpaperManager.getInstance(app).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.colorHints
+            }.getOrNull()
+            if (hints != null) {
+                return (hints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
+            }
+            val night = (app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            return !night
         }
 
         @Synchronized
@@ -352,21 +491,33 @@ class PetWidgetProvider : AppWidgetProvider() {
             cachedThumbnail = null
         }
 
-        private fun weatherIconRes(condition: String): Int = when {
-            condition.contains("雨") || condition.contains("rain", ignoreCase = true) ||
-                condition.contains("storm", ignoreCase = true) -> R.drawable.ic_pet_widget_weather_rain
-            condition.contains("雪") || condition.contains("snow", ignoreCase = true) ||
-                condition.contains("sleet", ignoreCase = true) -> R.drawable.ic_pet_widget_weather_snow
-            condition.contains("雾") || condition.contains("霾") ||
-                condition.contains("haze", ignoreCase = true) ||
-                condition.contains("fog", ignoreCase = true) -> R.drawable.ic_pet_widget_weather_haze
-            condition.contains("多云") || condition.contains("partly", ignoreCase = true) ->
-                R.drawable.ic_pet_widget_weather_partly
-            condition.contains("晴") || condition.contains("sun", ignoreCase = true) ->
-                R.drawable.ic_pet_widget_weather_sunny
-            condition.contains("阴") || condition.contains("cloud", ignoreCase = true) ||
-                condition.contains("overcast", ignoreCase = true) -> R.drawable.ic_pet_widget_weather_cloudy
-            else -> R.drawable.ic_pet_widget_weather_partly
+        private fun weatherIconRes(condition: String, dark: Boolean = false): Int {
+            val normal = when {
+                condition.contains("雨") || condition.contains("rain", ignoreCase = true) ||
+                    condition.contains("storm", ignoreCase = true) -> R.drawable.ic_pet_widget_weather_rain
+                condition.contains("雪") || condition.contains("snow", ignoreCase = true) ||
+                    condition.contains("sleet", ignoreCase = true) -> R.drawable.ic_pet_widget_weather_snow
+                condition.contains("雾") || condition.contains("霾") ||
+                    condition.contains("haze", ignoreCase = true) ||
+                    condition.contains("fog", ignoreCase = true) -> R.drawable.ic_pet_widget_weather_haze
+                condition.contains("多云") || condition.contains("partly", ignoreCase = true) ->
+                    R.drawable.ic_pet_widget_weather_partly
+                condition.contains("晴") || condition.contains("sun", ignoreCase = true) ->
+                    R.drawable.ic_pet_widget_weather_sunny
+                condition.contains("阴") || condition.contains("cloud", ignoreCase = true) ||
+                    condition.contains("overcast", ignoreCase = true) -> R.drawable.ic_pet_widget_weather_cloudy
+                else -> R.drawable.ic_pet_widget_weather_partly
+            }
+            if (!dark) return normal
+            return when (normal) {
+                R.drawable.ic_pet_widget_weather_rain -> R.drawable.ic_pet_widget_weather_rain_dark
+                R.drawable.ic_pet_widget_weather_snow -> R.drawable.ic_pet_widget_weather_snow_dark
+                R.drawable.ic_pet_widget_weather_haze -> R.drawable.ic_pet_widget_weather_haze_dark
+                R.drawable.ic_pet_widget_weather_sunny -> R.drawable.ic_pet_widget_weather_sunny_dark
+                R.drawable.ic_pet_widget_weather_cloudy -> R.drawable.ic_pet_widget_weather_cloudy_dark
+                R.drawable.ic_pet_widget_weather_partly -> R.drawable.ic_pet_widget_weather_partly_dark
+                else -> normal
+            }
         }
 
         @Synchronized

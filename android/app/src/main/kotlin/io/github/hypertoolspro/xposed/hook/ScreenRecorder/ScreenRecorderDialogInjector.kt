@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.xposed.hook.ScreenRecorder
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import android.app.Dialog
 import android.content.Context
 import android.content.ContextWrapper
@@ -621,7 +622,7 @@ private fun RecorderWindowDialog(
                             }
                         } else {
                             Column {
-                                SwitchPreference(
+                                SwitchPreference(switchColors = appSwitchColors(),
                                     title = text.motionPhoto,
                                     summary = text.motionPhotoSummary,
                                     checked = motionPhoto,

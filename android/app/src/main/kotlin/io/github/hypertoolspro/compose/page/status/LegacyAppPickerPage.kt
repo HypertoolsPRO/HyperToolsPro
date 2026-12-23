@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.status
 
+import io.github.hypertoolspro.compose.component.appCheckboxColors
 import io.github.hypertoolspro.AppTextUi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -338,7 +339,7 @@ private fun SelectableAppRow(
                 }
             },
             endActions = {
-                Checkbox(
+                Checkbox(colors = appCheckboxColors(),
                     state = if (selected) ToggleableState.On else ToggleableState.Off,
                     onClick = { if (enabled) onToggle() },
                 )

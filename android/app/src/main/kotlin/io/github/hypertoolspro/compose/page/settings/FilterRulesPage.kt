@@ -1,5 +1,6 @@
 package io.github.hypertoolspro.compose.page.settings
 
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -453,7 +454,7 @@ private fun FilterAppRow(
                 role = Role.Switch,
                 onClick = { onExcludedChange(!excluded) },
                 endActions = {
-                    Switch(
+                    Switch(colors = appSwitchColors(),
                         checked = excluded,
                         onCheckedChange = onExcludedChange,
                     )

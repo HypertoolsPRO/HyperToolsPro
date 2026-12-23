@@ -139,7 +139,7 @@ private fun ConfigSectionNode(
             }
         },
         endActions = {
-            Checkbox(
+            Checkbox(colors = appCheckboxColors(),
                 state = checkState,
                 onClick = { toggleSelection() },
             )

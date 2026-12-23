@@ -9,6 +9,8 @@ internal object CatDenSettings {
     const val WIDGET_ASSISTANT_ENABLED = "pref_cat_den_widget_assistant_enabled"
     const val WIDGET_ACTIVE = "pref_cat_den_widget_active"
     const val WIDGET_ACTIVE_DEFAULT = true
+    /** AppWidget option used to distinguish the negative-screen widget from the home-screen one. */
+    const val WIDGET_ASSISTANT_OPTION = "io.github.hypertoolspro.pet.ASSISTANT_WIDGET"
     const val SHOW_ON_ISLAND = "pref_cat_den_show_on_island"
     const val QUIET = "pref_cat_den_quiet"
     const val DISPLAY_MODE = "pref_cat_den_display_mode"

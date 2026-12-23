@@ -508,6 +508,10 @@
     <string name="blur_effect_cards_section">Cards</string>
     <string name="card_glass_effect">Card blur (experimental)</string>
     <string name="card_glass_effect_summary">Recommended with a custom wallpaper</string>
+    <string name="blur_effect_pet_widget_section">Pet widget</string>
+    <string name="pet_widget_home_glass">Home widget card blur</string>
+    <string name="pet_widget_assistant_glass">Negative screen widget card blur</string>
+    <string name="pet_widget_glass_effect_summary">Module-rendered frosted glass; text adapts to the wallpaper</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="wallpaper_choose_image">Choose image</string>
     <string name="wallpaper_remove">Remove wallpaper</string>
