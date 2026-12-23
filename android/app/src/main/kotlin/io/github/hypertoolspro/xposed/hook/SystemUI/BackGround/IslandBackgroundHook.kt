@@ -32,6 +32,7 @@ import java.lang.reflect.Method
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 
 /**
  * Hook 超级岛背景视图，替换默认背景 Drawable 为自定义图片或 GIF。
@@ -94,6 +95,7 @@ object IslandBackgroundHook : BaseHook() {
     private val backgroundViews = Collections.synchronizedMap(WeakHashMap<View, Boolean>())
     @Volatile private var petSeparateTransparency = 0
     private val petTransparentViews = Collections.synchronizedMap(WeakHashMap<View, Boolean>())
+    private val petTransparentContainers = Collections.synchronizedMap(WeakHashMap<View, Boolean>())
     private val petTransparentBackgrounds = Collections.synchronizedMap(WeakHashMap<View, Boolean>())
     private val refreshImages = Runnable {
         synchronized(backgroundViews) { backgroundViews.keys.toList() }.forEach { view ->
@@ -1045,8 +1047,9 @@ object IslandBackgroundHook : BaseHook() {
     private fun applyPetBackgroundAlpha(contentView: Any, access: ManagedLayerAccess, target: Float) {
         val container = runCatching { access.containerMethod.invoke(contentView) as? View }.getOrNull()
         if (container != null) {
-            container.alpha = target
-            petTransparentViews[container] = true
+            container.background?.setAlpha((target * 255f).roundToInt().coerceIn(0, 255))
+            container.invalidate()
+            petTransparentContainers[container] = true
         }
         val mask = access.maskMethod?.let {
             runCatching { it.invoke(contentView) as? View }.getOrNull()
@@ -1089,6 +1092,14 @@ object IslandBackgroundHook : BaseHook() {
         val views = synchronized(petTransparentViews) { petTransparentViews.keys.toList() }
         views.forEach { it.alpha = 1f }
         petTransparentViews.clear()
+        val containers = synchronized(petTransparentContainers) {
+            petTransparentContainers.keys.toList()
+        }
+        containers.forEach { container ->
+            container.background?.setAlpha(255)
+            container.invalidate()
+        }
+        petTransparentContainers.clear()
         val backgrounds = synchronized(petTransparentBackgrounds) {
             petTransparentBackgrounds.keys.toList()
         }
