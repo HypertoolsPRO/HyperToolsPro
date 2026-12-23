@@ -15,6 +15,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.hypertoolspro.compose.component.imageVector
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.component.PageSearchField
@@ -263,16 +265,49 @@ internal fun AppsPage(
         leaveSelectionMode()
     }
 
+    fun setFilteredEnabled(enabled: Boolean) {
+        val packages = filteredApps.map { it.packageName }
+        if (selectedMode == 0) prefs.setAppsEnabled(packages, enabled)
+        else prefs.setToastEnabled(packages, enabled)
+    }
+
+    fun invertFilteredApps() {
+        val packages = filteredApps.map { it.packageName }
+        val current = if (selectedMode == 0) enabledPackages else toastEnabledPackages
+        val enable = packages.filterNot { it in current }
+        val disable = packages.filter { it in current }
+        if (selectedMode == 0) {
+            prefs.setAppsEnabled(enable, true)
+            prefs.setAppsEnabled(disable, false)
+        } else {
+            prefs.setToastEnabled(enable, true)
+            prefs.setToastEnabled(disable, false)
+        }
+    }
+
+    fun selectAllVisibleApps() {
+        selectedPackages = selectedPackages + filteredApps.map { it.packageName }
+    }
+
+    fun invertVisibleSelection() {
+        val visible = filteredApps.map { it.packageName }.toSet()
+        selectedPackages = (selectedPackages - visible) + (visible - selectedPackages)
+    }
+
     val normalMenuEntries = listOf(
         DropdownEntry(
             items = listOf(
                 DropdownItem(
-                    text = stringResource(R.string.enable_all),
+                    text = stringResource(R.string.select_all),
                     onClick = {
                         val packages = filteredApps.map { it.packageName }
                         if (selectedMode == 0) prefs.setAppsEnabled(packages, true)
                         else prefs.setToastEnabled(packages, true)
                     },
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.invert_selection),
+                    onClick = { invertFilteredApps() },
                 ),
                 DropdownItem(
                     text = stringResource(R.string.disable_all),
@@ -317,6 +352,14 @@ internal fun AppsPage(
     val selectionMenuEntries = listOf(
         DropdownEntry(
             items = listOf(
+                DropdownItem(
+                    text = stringResource(R.string.select_all),
+                    onClick = { selectAllVisibleApps() },
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.invert_selection),
+                    onClick = { invertVisibleSelection() },
+                ),
                 DropdownItem(
                     text = stringResource(R.string.select_enabled_apps),
                     onClick = {
@@ -523,6 +566,36 @@ internal fun AppsPage(
                             },
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.select_all),
+                                modifier = Modifier
+                                    .clickable {
+                                        if (selectionMode) selectAllVisibleApps() else setFilteredEnabled(true)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                color = MiuixTheme.colorScheme.primary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = stringResource(R.string.invert_selection),
+                                modifier = Modifier
+                                    .clickable {
+                                        if (selectionMode) invertVisibleSelection() else invertFilteredApps()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                color = MiuixTheme.colorScheme.primary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 },
             )

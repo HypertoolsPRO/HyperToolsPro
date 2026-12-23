@@ -156,9 +156,14 @@ internal fun HyperToolsApp(
     prefs: FlutterPrefsRepository,
 ) {
     val context = LocalContext.current
-    val destinations = RootDestination.entries
+    val destinations = RootDestination.entries.filterNot { it == RootDestination.Apps }
     var lastRootDestination by rememberSaveable { mutableStateOf(RootDestination.Gesture) }
-    val initialPage = destinations.indexOf(lastRootDestination).takeIf { it >= 0 } ?: 0
+    val initialDestination = if (lastRootDestination == RootDestination.Apps) {
+        RootDestination.Settings
+    } else {
+        lastRootDestination
+    }
+    val initialPage = destinations.indexOf(initialDestination).takeIf { it >= 0 } ?: 0
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { destinations.size })
     val pagerScope = rememberCoroutineScope()
     LaunchedEffect(pagerState) {
@@ -506,6 +511,10 @@ internal fun HyperToolsApp(
                                 RootDestination.Settings -> SettingsPage(
                                     prefs = prefs,
                                     onOpenDetail = ::openSettingsDetail,
+                                    onOpenApps = { mode ->
+                                        appsSelectedMode = mode
+                                        openSettingsDetail(SettingsDetail.Apps)
+                                    },
                                 )
                                 RootDestination.About -> AboutPage(
                                     prefs = prefs,
@@ -610,6 +619,21 @@ internal fun HyperToolsApp(
                                         sceneBrightnessShown = true
                                     },
                                     onBack = ::closeDetail,
+                                )
+                                SettingsDetail.Apps -> AppsPage(
+                                    prefs = prefs,
+                                    isActive = true,
+                                    onBack = ::closeDetail,
+                                    selectedMode = appsSelectedMode,
+                                    onSelectedModeChange = { appsSelectedMode = it },
+                                    onOpenChannels = { app -> openRootDetail(channelApp = app) },
+                                    onOpenToastSettings = { app -> openRootDetail(toastApp = app) },
+                                    onOpenBatchChannelSettings = { packages ->
+                                        openRootDetail(batchChannels = BatchChannelTarget.Apps(packages))
+                                    },
+                                    onOpenBatchToastSettings = { packages ->
+                                        openRootDetail(batchToast = packages)
+                                    },
                                 )
                                 SettingsDetail.Theme -> ThemeSettingsPage(
                                     prefs = prefs,

@@ -81,6 +81,9 @@
     <string name="toast_adaptation">Toast 适配</string>
     <string name="app_adaptation">应用适配</string>
     <string name="notification_mode">通知</string>
+    <string name="notification_island_apps">通知上岛APP</string>
+    <string name="toast_island_apps">Toast上岛APP</string>
+    <string name="invert_selection">反选</string>
     <string name="toast_mode">Toast</string>
     <string name="toast_forward">转发标准 Toast</string>
     <string name="toast_forward_summary">将此应用的标准 Toast 文本转为 HyperToolsPro 焦点通知与超级岛代发</string>

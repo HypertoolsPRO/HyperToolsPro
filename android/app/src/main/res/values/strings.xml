@@ -75,6 +75,9 @@
     <string name="toast_adaptation">Toast Adaptation</string>
     <string name="app_adaptation">App Adaptation</string>
     <string name="notification_mode">Notification</string>
+    <string name="notification_island_apps">Notification island apps</string>
+    <string name="toast_island_apps">Toast island apps</string>
+    <string name="invert_selection">Invert selection</string>
     <string name="toast_mode">Toast</string>
     <string name="toast_forward">Forward standard toast</string>
     <string name="toast_forward_summary">Convert this app\'s standard Toast into a focus notification and post it to the Island</string>
