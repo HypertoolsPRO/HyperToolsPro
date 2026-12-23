@@ -243,7 +243,7 @@ internal object CatIslandHook : BaseHook() {
         private var quiet = false
         private var ignoreTerrain = false
         private val enteredAt = SystemClock.uptimeMillis()
-        private val roaming = if (separate) IslandPetRoam() else null
+        private val roaming = IslandPetRoam()
         private var downAt = 0L
         private var downX = 0f
         private var downY = 0f
@@ -523,7 +523,34 @@ private fun findCatLane(host: View, aspect: Float, separate: Boolean, ignoreTerr
         val lane = listOf(bottom, (top + bottom + height) / 2, top + height).distinct().mapNotNull { y ->
             findOpenRun(occupied, start, end, y, height, width, padding)
         }.maxByOrNull { it.right - it.left }
-        if (lane != null) return lane
+        if (lane != null) {
+            // Keep mode used to expose only the simple walk cycles. Give it a
+            // hideout and an opposite lane as well, so the same full set of
+            // roaming actions (hide, peek, hop across) runs on the keep island.
+            val jumpClearance = minOf((4 * density).roundToInt(), maximumHeight / 5)
+            val hopRoom = minOf(jumpClearance, lane.bottom - top - height).coerceAtLeast(0)
+            val shelter = occupied.asSequence().filter {
+                it.bottom > lane.bottom - height && it.top < lane.bottom &&
+                    it.left < end && it.right > start
+            }.minByOrNull {
+                if (it.left >= lane.right) it.left - lane.right else lane.left - it.right
+            }
+            val otherLane = shelter?.let { camera ->
+                val onRight = camera.left >= lane.right
+                val otherStart = if (onRight) maxOf(start, camera.right + padding) else start
+                val otherEnd = if (onRight) end else minOf(end, camera.left - padding)
+                if (otherEnd - otherStart < width) null else {
+                    findOpenRun(occupied, otherStart, otherEnd, lane.bottom, height, width, padding, hopRoom)
+                        ?.takeIf { if (onRight) it.left == otherStart else it.right == otherEnd }
+                }
+            }
+            return lane.copy(
+                hopRoom = hopRoom,
+                cutouts = occupied,
+                shelter = shelter,
+                otherLane = otherLane,
+            )
+        }
     }
     return null
 }
