@@ -868,13 +868,11 @@ object IslandBackgroundHook : BaseHook() {
                 method.isAccessible = true
                 module.profiledHook("IslandBackgroundHook", method).intercept { chain ->
                     val contentView = runCatching { viewField.get(chain.thisObject) }.getOrNull()
-                    val petBefore = contentView != null && petSeparateTransparency > 0 &&
+                    val petIsland = contentView != null && petSeparateTransparency > 0 &&
                         contentIsSeparatePetIsland(contentView)
-                    if (!petBefore) restorePetSeparateBackground()
+                    if (!petIsland) restorePetSeparateBackground()
                     val result = chain.proceed()
-                    val petAfter = contentView != null && petSeparateTransparency > 0 &&
-                        contentIsSeparatePetIsland(contentView)
-                    if (petAfter && contentView != null) {
+                    if (petIsland && contentView != null) {
                         val target = 1f - petSeparateTransparency / 100f
                         applyPetBackgroundAlpha(contentView, access, target)
                         findBackgroundView(contentView)?.let {
@@ -1087,6 +1085,7 @@ object IslandBackgroundHook : BaseHook() {
     }
 
     private fun restorePetSeparateBackground() {
+        if (petTransparentViews.isEmpty() && petTransparentBackgrounds.isEmpty()) return
         val views = synchronized(petTransparentViews) { petTransparentViews.keys.toList() }
         views.forEach { it.alpha = 1f }
         petTransparentViews.clear()
