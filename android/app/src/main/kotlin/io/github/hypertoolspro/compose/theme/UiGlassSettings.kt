@@ -3,7 +3,6 @@ package io.github.hypertoolspro.compose.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -39,18 +38,6 @@ internal const val DEFAULT_UI_GLASS_TRANSPARENCY = 5L
 internal const val DEFAULT_UI_GLASS_BLUR_RADIUS = 30L
 internal const val MAX_UI_GLASS_TRANSPARENCY = 100L
 internal const val MAX_UI_GLASS_BLUR_RADIUS = 80L
-
-private object InactiveGlassScrollState : State<Boolean> {
-    override val value: Boolean = false
-}
-
-/**
- * True while any Compose scroll/fling is in progress.
- *
- * Read [State.value] only in the leaf composables that need to lower their blur quality; the
- * state object itself is stable, so providing it does not invalidate the whole subtree.
- */
-internal val LocalGlassScrolling = staticCompositionLocalOf<State<Boolean>> { InactiveGlassScrollState }
 
 /** 顶栏（PageTopAppBar）通透模糊的独立开关，默认开启；不提供强度调节。 */
 internal const val DEFAULT_TOP_BAR_GLASS_ENABLED = true

@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -76,7 +77,6 @@ import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.service.AppRelease
 import io.github.hypertoolspro.compose.component.LocalSharedPageWallpaper
 import io.github.hypertoolspro.compose.theme.LocalAppWallpaper
-import io.github.hypertoolspro.compose.theme.LocalGlassScrolling
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
@@ -164,11 +164,9 @@ internal fun AboutPage(
     }
     val logoAlpha = 1f - logoProgress
     val logoScale = 1f - logoProgress * 0.1f
-    val aboutArtworkVisible = logoAlpha > 0.001f || backgroundAlpha > 0.001f
-    val animationTime = rememberAboutAnimationTime(isActive && aboutArtworkVisible)
+    val animationTime = rememberAboutAnimationTime(isActive)
     // 跟随应用内主题（浅色/深色/跟随系统），而不是只跟随系统 uiMode。
     val darkMode = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val gradientColors = animatedGradientColors(animationTime, darkMode)
     val backgroundColor = MiuixTheme.colorScheme.background
     val hasWallpaper = LocalAppWallpaper.current?.image != null
     val sharedWallpaper = LocalSharedPageWallpaper.current
@@ -183,10 +181,10 @@ internal fun AboutPage(
 
     val captureLogoBackground = if (localLogoBackdrop != null) Modifier.layerBackdrop(localLogoBackdrop) else Modifier
     WallpaperCardHost(modifier = Modifier.fillMaxSize(), wallpaperModifier = captureLogoBackground) {
-        if (!hasWallpaper && aboutArtworkVisible) {
-            AnimatedAboutBackground(
+        if (!hasWallpaper) {
+            AnimatedAboutBackgroundHost(
                 animationTime = animationTime,
-                colors = gradientColors,
+                darkMode = darkMode,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(heroHeight + 180.dp)
@@ -333,20 +331,17 @@ internal fun AboutPage(
                 }
             }
         }
-        if (logoAlpha > 0.001f) {
-            AboutHero(
-                animationTime = animationTime,
-                gradientColors = gradientColors,
-                backdrop = sharedWallpaper?.backdrop ?: localLogoBackdrop,
-                darkMode = darkMode,
-                logoAlpha = logoAlpha,
-                logoScale = logoScale,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .height(heroHeight)
-                    .padding(horizontal = 16.dp),
-            )
-        }
+        AboutHeroHost(
+            animationTime = animationTime,
+            backdrop = sharedWallpaper?.backdrop ?: localLogoBackdrop,
+            darkMode = darkMode,
+            logoAlpha = logoAlpha,
+            logoScale = logoScale,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .height(heroHeight)
+                .padding(horizontal = 16.dp),
+        )
         PrivacyPolicyDialog(
             show = showPrivacyPolicy,
             onDismiss = { showPrivacyPolicy = false },
@@ -362,6 +357,27 @@ internal fun AboutPage(
             onViewUpdate = onViewUpdate,
         )
     }
+}
+
+@Composable
+private fun AboutHeroHost(
+    animationTime: State<Float>,
+    backdrop: LayerBackdrop?,
+    darkMode: Boolean,
+    logoAlpha: Float,
+    logoScale: Float,
+    modifier: Modifier = Modifier,
+) {
+    val time = animationTime.value
+    AboutHero(
+        animationTime = time,
+        gradientColors = animatedGradientColors(time, darkMode),
+        backdrop = backdrop,
+        darkMode = darkMode,
+        logoAlpha = logoAlpha,
+        logoScale = logoScale,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -508,6 +524,20 @@ private fun DeveloperCard(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun AnimatedAboutBackgroundHost(
+    animationTime: State<Float>,
+    darkMode: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val time = animationTime.value
+    AnimatedAboutBackground(
+        animationTime = time,
+        colors = animatedGradientColors(time, darkMode),
+        modifier = modifier,
+    )
+}
+
+@Composable
 private fun AnimatedAboutBackground(
     animationTime: Float,
     colors: List<Color>,
@@ -631,23 +661,18 @@ private fun DrawScope.drawAboutGradientField(
 }
 
 @Composable
-private fun rememberAboutAnimationTime(running: Boolean): Float {
-    val scrolling = LocalGlassScrolling.current.value
-    var animationTime by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(running, scrolling) {
-        if (!running || scrolling) return@LaunchedEffect
-        var lastSample = 0L
+private fun rememberAboutAnimationTime(running: Boolean): State<Float> {
+    val animationTime = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
+        var previousFrame = 0L
         while (true) {
             withFrameNanos { frameTime ->
-                if (lastSample == 0L) {
-                    lastSample = frameTime
-                } else {
-                    val elapsed = frameTime - lastSample
-                    if (elapsed >= ABOUT_ANIMATION_STEP_NANOS) {
-                        animationTime += elapsed / 1_000_000_000f
-                        lastSample = frameTime
-                    }
+                if (previousFrame != 0L) {
+                    val deltaSeconds = (frameTime - previousFrame) / 1_000_000_000f
+                    animationTime.floatValue += deltaSeconds
                 }
+                previousFrame = frameTime
             }
         }
     }
@@ -716,7 +741,6 @@ private const val DEVELOPER_PROFILE_URL = "https://github.com/HypertoolsPRO"
 private const val PROJECT_REPOSITORY_URL = "https://github.com/HypertoolsPRO/HyperToolsPro"
 private const val KEY_LOCALE = "pref_locale"
 private const val BACKGROUND_SPEED = 0.12f
-private const val ABOUT_ANIMATION_STEP_NANOS = 33_333_333L
 private const val COLOR_INTERPOLATION_SECONDS = 12f
 private const val HERO_HEIGHT_FRACTION = 0.60f
 private val DEVELOPER_TOP_GAP = 16.dp

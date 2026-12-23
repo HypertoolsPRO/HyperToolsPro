@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.compose.component.imageVector
@@ -52,13 +51,11 @@ import io.github.hypertoolspro.compose.component.PredictiveNavigationLayer
 import io.github.hypertoolspro.compose.component.barBackdrop
 import io.github.hypertoolspro.compose.component.navigationBarBlur
 import io.github.hypertoolspro.compose.component.predictiveNavigationBackground
-import io.github.hypertoolspro.compose.component.rememberGlassScrollTracker
 import io.github.hypertoolspro.compose.component.rememberPredictiveNavigationLayerState
 import io.github.hypertoolspro.compose.component.requiresBackdropCapture
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.service.AppRelease
 import io.github.hypertoolspro.compose.service.ReleaseService
-import io.github.hypertoolspro.compose.theme.LocalGlassScrolling
 import io.github.hypertoolspro.compose.data.InstalledApp
 import io.github.hypertoolspro.compose.data.channel.BatchChannelTarget
 import io.github.hypertoolspro.compose.data.rememberLongPreference
@@ -170,7 +167,6 @@ internal fun HyperToolsApp(
     val initialPage = destinations.indexOf(initialDestination).takeIf { it >= 0 } ?: 0
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { destinations.size })
     val pagerScope = rememberCoroutineScope()
-    val glassScroll = rememberGlassScrollTracker()
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             destinations.getOrNull(page)?.let { lastRootDestination = it }
@@ -441,17 +437,13 @@ internal fun HyperToolsApp(
         onDismiss = { extensionSubDetail = null },
     )
 
-    CompositionLocalProvider(LocalGlassScrolling provides glassScroll.active) {
-        BarBlurHost(
-            captureForEffects = navigationBarGlassEnabled ||
-                rootNavigationState.requiresBackdropCapture(bottomBarHidden),
-            captureForGlass = false,
-            captureWhileScrolling = true,
-        ) {
+    BarBlurHost(
+        captureForEffects = navigationBarGlassEnabled ||
+            rootNavigationState.requiresBackdropCapture(bottomBarHidden),
+        captureForGlass = false,
+    ) {
         Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(glassScroll.connection),
+            modifier = Modifier.fillMaxSize(),
             snackbarHost = { SnackbarHost(rootSnackbarState) },
             bottomBar = {
                 // Reserve space without composing a transparent, clickable second navigation bar.
@@ -534,7 +526,7 @@ internal fun HyperToolsApp(
                                 )
                                 RootDestination.About -> AboutPage(
                                     prefs = prefs,
-                                    isActive = pagerState.currentPage == page && !detailShown,
+                                    isActive = pagerState.currentPage == page,
                                     isCheckingUpdate = isCheckingUpdate,
                                     updateAvailable = updateAvailable,
                                     onCheckUpdate = ::checkForUpdate,
@@ -858,7 +850,6 @@ internal fun HyperToolsApp(
                     }
                 }
             }
-        }
         }
     }
 
