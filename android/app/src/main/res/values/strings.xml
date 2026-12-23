@@ -1346,7 +1346,7 @@
     <string name="screen_recording_island">Screen recording island</string>
     <string name="ext_screen_recording_island_summary">%1$s · Replace the official recorder floating window with Super Island</string>
     <string name="nav_island_apps">Island apps</string>
-    <string name="nav_island_settings">Island settings</string>
+    <string name="nav_island_settings">Super Island</string>
     <string name="island_master_title">Dynamic Island master switch</string>
     <string name="island_master_summary">When off, all Dynamic Island features are disabled. Toggling restarts System UI.</string>
     <string name="onboarding_features_title">Choose features to enable</string>

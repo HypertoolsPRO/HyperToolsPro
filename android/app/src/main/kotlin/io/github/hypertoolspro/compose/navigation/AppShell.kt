@@ -139,13 +139,15 @@ import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.HomeButton
 import top.yukonga.miuix.kmp.icon.symbol.NotificationsStatusBar
 import top.yukonga.miuix.kmp.icon.symbol.Info
-import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Cutout
+import top.yukonga.miuix.kmp.icon.symbol.Pet
 
 private enum class RootDestination(@StringRes val title: Int, val icon: ImageVector) {
     Gesture(R.string.nav_gesture, MiuixIcons.Symbol.HomeButton.imageVector),
     Status(R.string.nav_status, MiuixIcons.Symbol.NotificationsStatusBar.imageVector),
     Apps(R.string.nav_island_apps, MiuixIcons.Symbol.GridView.imageVector),
-    Settings(R.string.nav_island_settings, MiuixIcons.Symbol.Settings.imageVector),
+    Settings(R.string.nav_island_settings, MiuixIcons.Symbol.Cutout.imageVector),
+    Pet(R.string.cat_den_title, MiuixIcons.Symbol.Pet.imageVector),
     About(R.string.about, MiuixIcons.Symbol.Info.imageVector),
 }
 
@@ -515,6 +517,13 @@ internal fun HyperToolsApp(
                                         appsSelectedMode = mode
                                         openSettingsDetail(SettingsDetail.Apps)
                                     },
+                                )
+                                RootDestination.Pet -> CatDenPage(
+                                    prefs = prefs,
+                                    onBack = null,
+                                    previewPaused = petModelsShown || detailShown ||
+                                        pagerState.currentPage != page,
+                                    onManageModels = ::openPetModels,
                                 )
                                 RootDestination.About -> AboutPage(
                                     prefs = prefs,

@@ -1294,7 +1294,7 @@
     <string name="screen_recording_island">Ekran kaydı adası</string>
     <string name="ext_screen_recording_island_summary">%1$s · Resmî kaydedicinin yüzen penceresini Süper Ada yapar</string>
     <string name="nav_island_apps">Ada uygulamaları</string>
-    <string name="nav_island_settings">Ada ayarları</string>
+    <string name="nav_island_settings">Süper Ada</string>
     <string name="island_master_title">Dynamic Island ana anahtarı</string>
     <string name="island_master_summary">Kapalıyken tüm Dynamic Island özellikleri devre dışı kalır. Değiştirdiğinizde System UI otomatik olarak yeniden başlatılır.</string>
     <string name="onboarding_features_title">Etkinleştirilecek özellikleri seçin</string>

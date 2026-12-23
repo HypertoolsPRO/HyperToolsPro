@@ -1292,7 +1292,7 @@
     <string name="screen_recording_island">Ilha de gravação de tela</string>
     <string name="ext_screen_recording_island_summary">%1$s · Substituir a janela flutuante do gravador oficial pelo Super Island</string>
     <string name="nav_island_apps">Apps da Ilha</string>
-    <string name="nav_island_settings">Configurações da Ilha</string>
+    <string name="nav_island_settings">Super Ilha</string>
     <string name="island_master_title">Chave mestra da Ilha Dinâmica</string>
     <string name="island_master_summary">Quando desativada, todos os recursos da Ilha Dinâmica ficam desativados. Ao alternar, o System UI é reiniciado automaticamente.</string>
     <string name="onboarding_features_title">Escolha os recursos para ativar</string>

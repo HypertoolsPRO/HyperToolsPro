@@ -1294,7 +1294,7 @@
     <string name="screen_recording_island">画面録画アイランド</string>
     <string name="ext_screen_recording_island_summary">%1$s · 公式の画面録画フローティングウィンドウをスーパーアイランドに置き換えます</string>
     <string name="nav_island_apps">アイランドアプリ</string>
-    <string name="nav_island_settings">アイランド設定</string>
+    <string name="nav_island_settings">スーパーアイランド</string>
     <string name="island_master_title">ダイナミックアイランドのマスタースイッチ</string>
     <string name="island_master_summary">オフにするとダイナミックアイランドの全機能が無効になります。切り替えると System UI が自動的に再起動します。</string>
     <string name="onboarding_features_title">有効にする機能を選択</string>

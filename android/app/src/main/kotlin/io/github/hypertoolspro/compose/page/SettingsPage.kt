@@ -38,7 +38,6 @@ import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Pin
-import top.yukonga.miuix.kmp.icon.symbol.Smile
 import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -84,7 +83,7 @@ internal fun SettingsPage(
 ) {
     val islandMaster = rememberBooleanPreference(prefs, IslandMaster.PREF_KEY, IslandMaster.DEFAULT)
     CollapsingPage(
-        title = stringResource(R.string.nav_settings),
+        title = stringResource(R.string.nav_island_settings),
     ) {
         item {
             Row(
@@ -135,9 +134,6 @@ internal fun SettingsPage(
                 }
                 SettingsActionWithArrow(stringResource(R.string.always_on_island), MiuixIcons.Symbol.Pin.imageVector) {
                     onOpenDetail(SettingsDetail.KeepIsland)
-                }
-                SettingsActionWithArrow(stringResource(R.string.cat_den_title), MiuixIcons.Symbol.Smile.imageVector) {
-                    onOpenDetail(SettingsDetail.CatDen)
                 }
             }
         }

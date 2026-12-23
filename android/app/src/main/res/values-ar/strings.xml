@@ -1286,7 +1286,7 @@
     <string name="screen_recording_island">جزيرة تسجيل الشاشة</string>
     <string name="ext_screen_recording_island_summary">%1$s · يستبدل النافذة العائمة الرسمية للتسجيل بالجزيرة الفائقة</string>
     <string name="nav_island_apps">تطبيقات الجزيرة</string>
-    <string name="nav_island_settings">إعدادات الجزيرة</string>
+    <string name="nav_island_settings">الجزيرة الفائقة</string>
     <string name="island_master_title">المفتاح الرئيسي للجزيرة الديناميكية</string>
     <string name="island_master_summary">عند الإيقاف تُعطّل جميع ميزات الجزيرة الديناميكية. عند التبديل يُعاد تشغيل System UI تلقائيًا.</string>
     <string name="onboarding_features_title">اختر الميزات المطلوب تفعيلها</string>

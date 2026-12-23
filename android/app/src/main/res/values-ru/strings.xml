@@ -1294,7 +1294,7 @@
     <string name="screen_recording_island">Остров записи экрана</string>
     <string name="ext_screen_recording_island_summary">%1$s · Заменяет официальное плавающее окно записи на Суперостров</string>
     <string name="nav_island_apps">Приложения острова</string>
-    <string name="nav_island_settings">Настройки острова</string>
+    <string name="nav_island_settings">Супер-остров</string>
     <string name="island_master_title">Главный переключатель Dynamic Island</string>
     <string name="island_master_summary">При отключении все функции Dynamic Island отключаются. При переключении System UI перезапускается автоматически.</string>
     <string name="onboarding_features_title">Выберите включаемые функции</string>

@@ -1352,7 +1352,7 @@
     <string name="screen_recording_island">录屏岛</string>
     <string name="ext_screen_recording_island_summary">%1$s · 使用超级岛代替官方录屏悬浮窗</string>
     <string name="nav_island_apps">岛应用</string>
-    <string name="nav_island_settings">岛设置</string>
+    <string name="nav_island_settings">超级岛</string>
     <string name="island_master_title">灵动岛总开关</string>
     <string name="island_master_summary">关闭后所有灵动岛功能停用，切换时自动重启系统界面</string>
     <string name="onboarding_features_title">选择启用功能</string>
