@@ -22,6 +22,10 @@ internal class PetImportException(val reason: PetImportError) : Exception()
 
 private val catalogIdPattern = Regex("[a-z0-9]+(?:-[a-z0-9]+)*--[a-z0-9]+(?:-[a-z0-9]+)*")
 
+internal const val BUILT_IN_SALARY_CAT_SOURCE = "salary-cat--zuochunjie"
+private const val BUILT_IN_PET_ASSET_DIRECTORY = "pets/$BUILT_IN_SALARY_CAT_SOURCE"
+private const val BUILT_IN_PET_SEED_MARKER = ".builtin-salary-cat-v1"
+
 internal fun petCatalogId(input: String): String? = input.trim().lowercase()
     .takeIf { it.length <= 160 && catalogIdPattern.matches(it) }
 
@@ -38,6 +42,46 @@ internal class PetModelStore(context: Context) {
     private val directory = File(app.filesDir, "island-pets")
 
     private fun file(id: String) = File(directory, petRemoteFile(id))
+
+    /**
+     * Copies the bundled SalaryCat Codex Pet into the regular model directory once.
+     *
+     * The marker deliberately survives manual deletion: removing the built-in pet should keep it
+     * removed until the app data is cleared, rather than silently re-importing it on every launch.
+     */
+    fun seedBuiltInModels() = synchronized(lock) {
+        val marker = File(directory, BUILT_IN_PET_SEED_MARKER)
+        if (marker.isFile) return@synchronized
+        try {
+            val existing = models()
+            if (existing.any { it.sourceId == BUILT_IN_SALARY_CAT_SOURCE }) {
+                markBuiltInSeeded(marker)
+                return@synchronized
+            }
+            if (existing.size >= MAX_MODELS) return@synchronized
+            val base = "$BUILT_IN_PET_ASSET_DIRECTORY/"
+            val text = app.assets.open(base + "pet.json")
+                .use { it.readBounded(MAX_MANIFEST_BYTES) }
+                .toString(Charsets.UTF_8)
+            val manifest = PetManifest.parse(text)
+            require(manifest.sourceId == BUILT_IN_SALARY_CAT_SOURCE)
+            val bytes = app.assets.open(base + "spritesheet.webp")
+                .use { it.readBounded(MAX_PET_IMAGE_BYTES) }
+            saveModel(text, bytes)
+            markBuiltInSeeded(marker)
+        } catch (_: Exception) {
+            // The next app start retries; the launch flow must never fail because an asset is missing.
+        }
+    }
+
+    private fun markBuiltInSeeded(marker: File) {
+        try {
+            marker.parentFile?.let { if (!it.isDirectory) it.mkdirs() }
+            marker.writeText("1")
+        } catch (_: Exception) {
+            // Retry on the next launch when the marker could not be persisted.
+        }
+    }
 
     fun models(): List<PetModel> = directory.listFiles().orEmpty().mapNotNull { file ->
         val id = file.name.removePrefix("island_pet_").removeSuffix(".bin")
@@ -215,7 +259,7 @@ internal class PetModelStore(context: Context) {
     private fun checkCapacity(sourceId: String? = null) {
         val existing = models()
         if (existing.any { it.sourceId == sourceId }) throw PetImportException(PetImportError.Duplicate)
-        if (existing.size >= 64) throw PetImportException(PetImportError.Limit)
+        if (existing.size >= MAX_MODELS) throw PetImportException(PetImportError.Limit)
     }
 
     private fun spritePath(manifest: PetManifest): String {
@@ -269,6 +313,7 @@ internal class PetModelStore(context: Context) {
 
     private companion object {
         const val MAX_MANIFEST_BYTES = 16 * 1024
+        const val MAX_MODELS = 64
         const val WIDGET_THUMBNAIL_SIZE = 144
         const val CATALOG_BASE = "https://raw.githubusercontent.com/legeling/awesome-codex-pet/main/pets"
         val lock = Any()

@@ -1277,6 +1277,7 @@
     <string name="pet_model_add">Import model</string>
     <string name="pet_model_none">No pet selected</string>
     <string name="pet_model_empty_hint">Open Model management to import and apply a pet</string>
+    <string name="pet_builtin_credit">Artwork by Zuochunjie · CC BY-NC 4.0 (non-commercial)</string>
     <string name="pet_model_import_hint">Tap + to download by Codex Pet ID or import a ZIP or folder</string>
     <string name="pet_model_import_id">Import by ID</string>
     <string name="pet_model_import_file">Import from file</string>

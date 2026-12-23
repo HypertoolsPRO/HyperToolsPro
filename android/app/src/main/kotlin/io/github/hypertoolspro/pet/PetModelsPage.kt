@@ -93,7 +93,12 @@ internal fun PetModelsPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) {
     var enterId by remember { mutableStateOf(false) }
     var importPicker by remember { mutableStateOf<PetImportPicker?>(null) }
     var catalogInput by remember { mutableStateOf("") }
-    LaunchedEffect(store) { models = withContext(Dispatchers.IO) { store.models() } }
+    LaunchedEffect(store) {
+        models = withContext(Dispatchers.IO) {
+            store.seedBuiltInModels()
+            store.models()
+        }
+    }
 
     fun runAction(fallbackError: Int, inSheet: Boolean, onSuccess: () -> Unit = {}, action: () -> Unit) {
         if (working) return
@@ -255,6 +260,13 @@ internal fun PetModelsPage(prefs: FlutterPrefsRepository, onBack: () -> Unit) {
                     PetModelActionPreview(store, model.id)
                     Text(model.name, style = MiuixTheme.textStyles.title3, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (model.description.isNotBlank()) Text(model.description, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    if (model.sourceId == BUILT_IN_SALARY_CAT_SOURCE) {
+                        Text(
+                            stringResource(R.string.pet_builtin_credit),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.body2,
+                        )
+                    }
                 } else {
                     Text(stringResource(R.string.pet_model_delete_confirm, model.name))
                 }

@@ -1283,6 +1283,7 @@
     <string name="pet_model_add">导入模型</string>
     <string name="pet_model_none">尚未选择宠物</string>
     <string name="pet_model_empty_hint">前往「模型管理」导入并应用宠物</string>
+    <string name="pet_builtin_credit">素材作者 Zuochunjie · CC BY-NC 4.0（非商业用途）</string>
     <string name="pet_model_import_hint">点击「＋」，可按 Codex Pet ID 下载或从 ZIP、文件夹导入</string>
     <string name="pet_model_import_id">从 ID 导入</string>
     <string name="pet_model_import_file">从文件导入</string>

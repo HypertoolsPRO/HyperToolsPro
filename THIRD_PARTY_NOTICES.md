@@ -31,3 +31,7 @@ The merged module contains the legacy status-bar / gesture-bar engine, status-ic
 ## Screen recorder frame pacing and 120fps option
 
 The frame pacing and high-frame-rate option for the Xiaomi screen recorder are based on the approach of [FluffyDiscord/miui-screen-recorder-fps-unlock](https://github.com/FluffyDiscord/miui-screen-recorder-fps-unlock) by FluffyDiscord and contributors, licensed under GPL-3.0. That project documents the stock recorder's fixed render timer and SurfaceTexture timestamp issues. This module adapts the approach at runtime through LSPosed hooks while keeping its existing recording-island integration.
+
+## Built-in pet: SalaryCat / 月薪喵
+
+The built-in 月薪喵 pet uses the "salary-cat--zuochunjie" Codex Pet package by [Zuochunjie](https://github.com/Zuochunjie), from the [Awesome Codex Pet gallery](https://github.com/legeling/awesome-codex-pet/tree/main/pets/salary-cat--zuochunjie). The adapted artwork is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) and is bundled for non-commercial use only. The original character and source artwork are by [Einswen/SalaryCat](https://github.com/Einswen/SalaryCat) under Apache-2.0. The notice, source metadata and both license texts are bundled under `android/app/src/main/assets/pets/salary-cat--zuochunjie/`. The packaged pet data is unmodified.

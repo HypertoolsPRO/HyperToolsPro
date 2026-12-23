@@ -11,6 +11,7 @@ import io.github.hypertoolspro.data.IslandMaster
 import io.github.hypertoolspro.data.RemotePrefsRouting
 import io.github.hypertoolspro.pet.CatDenSettings
 import io.github.hypertoolspro.pet.PetIslandNotification
+import io.github.hypertoolspro.pet.PetModelStore
 import io.github.hypertoolspro.pet.PetWidgetProvider
 import com.dsh.pillmaster.ModuleText
 import io.github.libxposed.service.XposedService
@@ -131,6 +132,7 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
         }
         if (Application.getProcessName() == packageName) {
             PetWidgetProvider.requestUpdateIfVersionChanged(this)
+            syncExecutor.execute { PetModelStore(this).seedBuiltInModels() }
         }
     }
 

@@ -1,0 +1,23 @@
+SalaryCat / 月薪喵 (Codex Pet adaptation)
+=========================================
+
+Pet ID: salary-cat--zuochunjie
+Creator: Zuochunjie (https://github.com/Zuochunjie)
+Source: https://github.com/legeling/awesome-codex-pet/tree/main/pets/salary-cat--zuochunjie
+Original character and source artwork: Einswen/SalaryCat (https://github.com/Einswen/SalaryCat), Apache-2.0.
+
+The adapted pet artwork in this folder is licensed under Creative Commons
+Attribution-NonCommercial 4.0 International (CC BY-NC 4.0).
+License text: LICENSE-CC-BY-NC-4.0.txt
+License URL: https://creativecommons.org/licenses/by-nc/4.0/
+
+Included files:
+- pet.json and spritesheet.webp: the Codex Pet package, originally authored by Zuochunjie.
+- submission.json: upstream submission metadata retained for provenance.
+- LICENSE-APACHE-2.0.txt: license of the original Einswen/SalaryCat artwork.
+
+HyperToolsPro packages these files in its local pet container without changing the
+spritesheet or pet metadata. This bundled asset may only be distributed for
+non-commercial use and with this attribution and license notice. If you need to
+distribute the app commercially, obtain separate permission from the creator or
+remove this pet asset.
