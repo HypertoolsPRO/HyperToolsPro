@@ -44,6 +44,7 @@ class PetWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == Intent.ACTION_WALLPAPER_CHANGED ||
             action == Intent.ACTION_LOCALE_CHANGED ||
             action == Intent.ACTION_TIMEZONE_CHANGED ||
             action == Intent.ACTION_DATE_CHANGED ||
@@ -103,7 +104,7 @@ class PetWidgetProvider : AppWidgetProvider() {
         private const val TAG = "PetWidget"
         private const val ACTION_REFRESH = "io.github.hypertoolspro.pet.action.WIDGET_REFRESH"
         private const val KEY_WIDGET_VERSION = "widget_version"
-        private const val WIDGET_LAYOUT_REVISION = 9L
+        private const val WIDGET_LAYOUT_REVISION = 11L
         private const val ACTION_CARE_FEED = "io.github.hypertoolspro.pet.action.WIDGET_CARE_FEED"
         private const val ACTION_CARE_PLAY = "io.github.hypertoolspro.pet.action.WIDGET_CARE_PLAY"
         private const val ACTION_CARE_REST = "io.github.hypertoolspro.pet.action.WIDGET_CARE_REST"
@@ -257,6 +258,8 @@ class PetWidgetProvider : AppWidgetProvider() {
             val glassEnabled = prefs.getBoolean(PREF_GLASS_EFFECTS_ENABLED, true)
             val homeGlass = prefs.getBoolean(PREF_PET_WIDGET_GLASS_HOME, false)
             val assistantGlass = prefs.getBoolean(PREF_PET_WIDGET_GLASS_ASSISTANT, false)
+            // The desktop and negative-screen widgets share one blur control.
+            val widgetGlass = homeGlass || assistantGlass
             val glassBlur = prefs.getLong(
                 PREF_PET_WIDGET_GLASS_BLUR,
                 DEFAULT_PET_WIDGET_GLASS_BLUR,
@@ -264,9 +267,7 @@ class PetWidgetProvider : AppWidgetProvider() {
             val blurLevel = petWidgetGlassLevel(glassBlur)
             val cache = HashMap<Pair<Boolean, Int>, RemoteViews>()
             for (widgetId in ids) {
-                val assistant = manager.getAppWidgetOptions(widgetId)
-                    .getBoolean(CatDenSettings.WIDGET_ASSISTANT_OPTION, false)
-                val glass = glassEnabled && if (assistant) assistantGlass else homeGlass
+                val glass = glassEnabled && widgetGlass
                 val views = cache.getOrPut(glass to blurLevel) {
                     buildViews(context, glass, blurLevel)
                 }

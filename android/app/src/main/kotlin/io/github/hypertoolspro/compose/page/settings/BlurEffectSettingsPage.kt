@@ -50,6 +50,7 @@ internal fun BlurEffectSettingsPage(prefs: FlutterPrefsRepository, onBack: () ->
     val context = LocalContext.current
     val petHomeGlass = rememberBooleanPreference(prefs, PREF_PET_WIDGET_GLASS_HOME, false)
     val petAssistantGlass = rememberBooleanPreference(prefs, PREF_PET_WIDGET_GLASS_ASSISTANT, false)
+    val petWidgetGlass = petHomeGlass.value || petAssistantGlass.value
     val petGlassBlur = rememberLongPreference(
         prefs,
         PREF_PET_WIDGET_GLASS_BLUR,
@@ -109,26 +110,18 @@ internal fun BlurEffectSettingsPage(prefs: FlutterPrefsRepository, onBack: () ->
             SectionTitle(stringResource(R.string.blur_effect_pet_widget_section))
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 PreferenceSwitch(
-                    title = stringResource(R.string.pet_widget_home_glass),
+                    title = stringResource(R.string.pet_widget_glass),
                     summary = stringResource(R.string.pet_widget_glass_effect_summary),
                     icon = null,
-                    checked = petHomeGlass.value,
+                    checked = petWidgetGlass,
                 ) { enabled ->
                     petHomeGlass.value = enabled
-                    prefs.putBoolean(PREF_PET_WIDGET_GLASS_HOME, enabled)
-                    PetWidgetProvider.requestUpdate(context)
-                }
-                PreferenceSwitch(
-                    title = stringResource(R.string.pet_widget_assistant_glass),
-                    summary = stringResource(R.string.pet_widget_glass_effect_summary),
-                    icon = null,
-                    checked = petAssistantGlass.value,
-                ) { enabled ->
                     petAssistantGlass.value = enabled
+                    prefs.putBoolean(PREF_PET_WIDGET_GLASS_HOME, enabled)
                     prefs.putBoolean(PREF_PET_WIDGET_GLASS_ASSISTANT, enabled)
                     PetWidgetProvider.requestUpdate(context)
                 }
-                if (petHomeGlass.value || petAssistantGlass.value) {
+                if (petWidgetGlass) {
                     PreferenceSlider(
                         title = stringResource(R.string.pet_widget_card_blur),
                         summary = stringResource(R.string.pet_widget_card_blur_summary),

@@ -524,7 +524,8 @@
     <string name="blur_effect_pet_widget_section">桌宠卡片</string>
     <string name="pet_widget_home_glass">桌面桌宠卡片模糊</string>
     <string name="pet_widget_assistant_glass">负一屏桌宠卡片模糊</string>
-    <string name="pet_widget_glass_effect_summary">模块内仿毛玻璃效果，字体颜色自动适配壁纸明暗</string>
+    <string name="pet_widget_glass_effect_summary">桌面与负一屏桌宠卡片共用；模块内仿毛玻璃效果，字体颜色自动适配壁纸明暗</string>
+    <string name="pet_widget_glass">桌宠卡片模糊</string>
     <string name="pet_widget_card_blur">卡片模糊度</string>
     <string name="pet_widget_card_blur_summary">同时调节天气、日历、喂食、陪玩、休息等卡片的毛玻璃强度</string>
     <string name="wallpaper">壁纸</string>
