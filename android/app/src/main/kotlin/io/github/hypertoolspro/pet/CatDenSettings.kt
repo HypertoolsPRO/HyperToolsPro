@@ -27,8 +27,9 @@ internal object CatDenSettings {
     const val SCENE_REVISION = "pref_cat_den_scene_revision"
     const val FIXED_WIDTH_ENABLED = "pref_cat_den_fixed_width_enabled"
     const val FIXED_WIDTH = "pref_cat_den_fixed_width"
-    // One-time migration marker; installation-local and never part of presets/backups.
+    // One-time migration markers; installation-local and never part of presets/backups.
     const val RESTORE_KEEP_MODE_V1 = "pref_cat_den_restore_keep_mode_v1"
+    const val RANDOM_OFF_DEFAULT_V1 = "pref_cat_den_random_off_default_v1"
     const val KEEP = "keep"
     const val SEPARATE = "separate"
     const val SHOW_ON_ISLAND_DEFAULT = true

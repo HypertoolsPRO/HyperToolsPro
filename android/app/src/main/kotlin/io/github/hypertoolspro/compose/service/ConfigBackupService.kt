@@ -51,7 +51,8 @@ internal object ConfigBackupService {
             key == CatDenSettings.SCENE_EFFECTIVE_MODEL ||
             key == CatDenSettings.SCENE_EFFECTIVE_VISIBLE ||
             key == CatDenSettings.SCENE_REVISION ||
-            key == CatDenSettings.RESTORE_KEEP_MODE_V1
+            key == CatDenSettings.RESTORE_KEEP_MODE_V1 ||
+            key == CatDenSettings.RANDOM_OFF_DEFAULT_V1
 
     fun exportJson(context: Context): String {
         val prefs = prefs(context)

@@ -134,6 +134,13 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
                 petPrefs.putBoolean(IslandMaster.PREF_KEY, true)
                 petPrefs.putBoolean(CatDenSettings.RESTORE_KEEP_MODE_V1, true)
             }
+            if (!petPrefs.getBoolean(CatDenSettings.RANDOM_OFF_DEFAULT_V1, false)) {
+                // Random switching must start disabled. Reset the value once on
+                // upgrade so old experiments do not leave the merged switch on.
+                petPrefs.putBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false)
+                petPrefs.remove("pref_cat_den_auto_switch_model")
+                petPrefs.putBoolean(CatDenSettings.RANDOM_OFF_DEFAULT_V1, true)
+            }
         }
         AppLocaleController.apply(
             this,
