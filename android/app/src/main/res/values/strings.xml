@@ -1280,7 +1280,7 @@
     <string name="cat_den_refresh_rate">Animation refresh rate</string>
     <string name="cat_den_refresh_rate_hint">0 follows the display; higher values are smoother, capped by the display refresh rate</string>
     <string name="cat_den_separate_island_transparency">Separate island background transparency</string>
-    <string name="cat_den_separate_island_transparency_hint">0 keeps the default background; 100 hides the island background and masks completely</string>
+    <string name="cat_den_separate_island_transparency_hint">0 keeps the default background; 100 hides it completely. Applies only to the collapsed separate island.</string>
     <string name="cat_den_quiet">Quiet mode</string>
     <string name="cat_den_quiet_hint">Keep your pet still on the island</string>
     <string name="pet_model_manage">Model management</string>

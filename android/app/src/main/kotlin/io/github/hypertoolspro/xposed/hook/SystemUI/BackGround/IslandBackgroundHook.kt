@@ -452,9 +452,10 @@ object IslandBackgroundHook : BaseHook() {
                     }
                     val contentView = chain.thisObject
                     if (contentView != null) {
-                        if (petSeparateTransparency > 0 &&
-                            contentIsSeparatePetIsland(contentView)
-                        ) {
+                        val petTransparent = petSeparateTransparency > 0 &&
+                            contentIsSeparatePetIsland(contentView) &&
+                            petTransparencyAllowed(contentView, petAccess, type)
+                        if (petTransparent) {
                             val target = 1f - petSeparateTransparency / 100f
                             if (petAccess != null) {
                                 applyPetBackgroundAlpha(contentView, petAccess, target)
@@ -490,18 +491,23 @@ object IslandBackgroundHook : BaseHook() {
             val method = bgViewClass.getDeclaredMethod("scheduleUpdate")
             module.profiledHook("IslandBackgroundHook", method).intercept { chain ->
                 val result = chain.proceed()
-                if (petSeparateTransparency > 0) {
-                    val bgView = chain.thisObject as? View
-                    val content = (bgView as? ViewGroup)?.let(targets::findRealContentView)
-                    if (bgView != null && content != null &&
-                        contentIsSeparatePetIsland(content)
-                    ) {
+                val bgView = chain.thisObject as? View
+                val content = (bgView as? ViewGroup)?.let(targets::findRealContentView)
+                if (bgView != null && content != null) {
+                    val petTransparent = petSeparateTransparency > 0 &&
+                        contentIsSeparatePetIsland(content) &&
+                        petTransparencyAllowed(content)
+                    if (petTransparent) {
                         val target = 1f - petSeparateTransparency / 100f
                         applyPetBackgroundViewAlpha(bgView, target)
                         petAccessFor(content.javaClass)?.let {
                             applyPetBackgroundAlpha(content, it, target)
                         }
+                    } else {
+                        restorePetBackgroundLayersForContent(content, bgView = bgView)
                     }
+                } else if (bgView != null) {
+                    restorePetBackgroundViewAlpha(bgView)
                 }
                 result
             }
@@ -523,7 +529,8 @@ object IslandBackgroundHook : BaseHook() {
                 val bgView = chain.thisObject as? View
                 val content = (bgView as? ViewGroup)?.let(targets::findRealContentView)
                 if (petSeparateTransparency > 0 && bgView != null && content != null &&
-                    contentIsSeparatePetIsland(content)
+                    contentIsSeparatePetIsland(content) &&
+                    petTransparencyAllowed(content)
                 ) {
                     val target = 1f - petSeparateTransparency / 100f
                     val applied = runCatching {
@@ -806,9 +813,16 @@ object IslandBackgroundHook : BaseHook() {
             module.profiledHook("IslandBackgroundHook", method).intercept { chain ->
                 val view = chain.args[0] as? View ?: return@intercept chain.proceed()
                 val contentView = chain.thisObject
-                if (petSeparateTransparency > 0 && contentView != null &&
-                    contentIsSeparatePetIsland(contentView)
-                ) {
+                val petContent = contentView != null && contentIsSeparatePetIsland(contentView)
+                val petTransparent = petContent && petSeparateTransparency > 0 &&
+                    contentView != null && petTransparencyAllowed(contentView)
+                if (petContent && !petTransparent && contentView != null) {
+                    restorePetBackgroundLayersForContent(
+                        contentView,
+                        bgView = findBackgroundView(contentView),
+                    )
+                }
+                if (petTransparent && contentView != null) {
                     chain.proceed()
                     val target = 1f - petSeparateTransparency / 100f
                     cleanup.clear(view)
@@ -944,15 +958,21 @@ object IslandBackgroundHook : BaseHook() {
                 method.isAccessible = true
                 module.profiledHook("IslandBackgroundHook", method).intercept { chain ->
                     val contentView = runCatching { viewField.get(chain.thisObject) }.getOrNull()
-                    val petIsland = contentView != null && petSeparateTransparency > 0 &&
-                        contentIsSeparatePetIsland(contentView)
-                    if (!petIsland && contentView != null) {
+                    val petBefore = contentView != null && petSeparateTransparency > 0 &&
+                        contentIsSeparatePetIsland(contentView) &&
+                        petTransparencyAllowed(contentView, access)
+                    if (!petBefore && contentView != null) {
                         restorePetBackgroundLayersForContent(contentView, access)
                     }
                     val result = chain.proceed()
-                    if (petIsland && contentView != null) {
+                    val petAfter = contentView != null && petSeparateTransparency > 0 &&
+                        contentIsSeparatePetIsland(contentView) &&
+                        petTransparencyAllowed(contentView, access)
+                    if (petAfter) {
                         val target = 1f - petSeparateTransparency / 100f
                         applyPetBackgroundLayersForContent(contentView, target, access)
+                    } else if (petBefore && contentView != null) {
+                        restorePetBackgroundLayersForContent(contentView, access)
                     }
                     if (!anyManagedOuterVisual()) return@intercept result
                     contentView?.let { clearManagedLayers(it, access) }
@@ -1093,6 +1113,33 @@ object IslandBackgroundHook : BaseHook() {
         runCatching { findField(bgViewClass, "stokeWidth")?.getInt(bgView) }.getOrNull() ?: 0
 
 
+    private fun petIslandType(content: Any, access: ManagedLayerAccess? = null): IslandType? {
+        val state = runCatching {
+            (access?.stateMethod ?: findMethod(content.javaClass, "getState"))?.invoke(content)
+        }.getOrNull() ?: runCatching {
+            (access?.stateField ?: findField(content.javaClass, "state"))?.get(content)
+        }.getOrNull() ?: return null
+        return targets.resolveIslandType(
+            state.javaClass.simpleName.orEmpty(),
+            state.javaClass.name,
+        )
+    }
+
+    private fun petTransparencyAllowed(
+        content: Any,
+        access: ManagedLayerAccess? = null,
+        resolvedType: IslandType? = null,
+    ): Boolean {
+        val type = resolvedType ?: petIslandType(content, access)
+        if (type != null) return type != IslandType.EXPAND
+        // Without a resolved state, use the same visible-view fallback as the
+        // background target resolver: only the currently expanded view blocks it.
+        val expanded = runCatching {
+            findMethod(content.javaClass, "getExpandedView")?.invoke(content) as? View
+        }.getOrNull()
+        return expanded == null || expanded.visibility != View.VISIBLE || expanded.alpha <= 0f
+    }
+
     private fun contentIsSeparatePetIsland(content: Any): Boolean {
         val data = runCatching {
             content.javaClass.getMethod("getCurrentIslandData").invoke(content)
@@ -1158,9 +1205,14 @@ object IslandBackgroundHook : BaseHook() {
         petTransparentViews.isNotEmpty() || petTransparentContainers.isNotEmpty() ||
             petTransparentBackgrounds.isNotEmpty()
 
-    private fun petStateViews(contentView: Any): List<View> {
+    private fun petStateViews(contentView: Any, includeExpanded: Boolean = true): List<View> {
         val result = mutableListOf<View>()
-        for (name in listOf("getSmallIslandView", "getBigIslandView", "getExpandedView")) {
+        val stateNames = if (includeExpanded) {
+            listOf("getSmallIslandView", "getBigIslandView", "getExpandedView")
+        } else {
+            listOf("getSmallIslandView", "getBigIslandView")
+        }
+        for (name in stateNames) {
             runCatching {
                 findMethod(contentView.javaClass, name)?.invoke(contentView) as? View
             }.getOrNull()?.let(result::add)
@@ -1169,7 +1221,12 @@ object IslandBackgroundHook : BaseHook() {
             findMethod(contentView.javaClass, "getFakeView")?.invoke(contentView)
         }.getOrNull()
         if (fake != null) {
-            for (name in listOf("getFakeSmallIsland", "getFakeBigIsland", "getFakeExpandedView")) {
+            val fakeNames = if (includeExpanded) {
+                listOf("getFakeSmallIsland", "getFakeBigIsland", "getFakeExpandedView")
+            } else {
+                listOf("getFakeSmallIsland", "getFakeBigIsland")
+            }
+            for (name in fakeNames) {
                 runCatching {
                     findMethod(fake.javaClass, name)?.invoke(fake) as? View
                 }.getOrNull()?.let(result::add)
@@ -1181,7 +1238,7 @@ object IslandBackgroundHook : BaseHook() {
     /** Fades the per-state art and removes its blur/tint overlays without touching the content alpha. */
     private fun applyPetStateMasks(contentView: Any, target: Float, cleanup: MaskBlurCleanup? = null) {
         val resolved = cleanup ?: runCatching { bindMaskCleanup(contentView.javaClass) }.getOrNull()
-        val views = petStateViews(contentView)
+        val views = petStateViews(contentView, includeExpanded = false)
         for (view in views) {
             resolved?.clear(view)
             val background = view.background
@@ -1206,7 +1263,7 @@ object IslandBackgroundHook : BaseHook() {
                 Boolean::class.javaPrimitiveType!!,
             )
         }.getOrNull() ?: return
-        for (view in petStateViews(contentView)) {
+        for (view in petStateViews(contentView, includeExpanded = false)) {
             view.background?.setAlpha(255)
             runCatching { update.invoke(contentView, view, false) }
         }
@@ -1276,7 +1333,7 @@ object IslandBackgroundHook : BaseHook() {
         val views = synchronized(backgroundViews) { backgroundViews.keys.toList() }
         for (bgView in views) {
             val content = (bgView as? ViewGroup)?.let(targets::findRealContentView) ?: continue
-            if (contentIsSeparatePetIsland(content)) {
+            if (contentIsSeparatePetIsland(content) && petTransparencyAllowed(content)) {
                 val access = petAccessFor(content.javaClass)
                 applyPetBackgroundLayersForContent(content, target, access, bgView)
                 applyPetStateMasks(content, target)
