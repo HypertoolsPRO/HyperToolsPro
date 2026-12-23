@@ -273,6 +273,7 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
     ConfigSection(
         id = "default_config",
         titleRes = R.string.default_config,
+        exactKeys = listOf("pref_focus_notification_match_normal"),
         keyPrefixes = listOf("pref_default_"),
     ),
     ConfigSection(

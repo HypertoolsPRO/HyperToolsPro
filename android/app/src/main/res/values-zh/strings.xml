@@ -129,6 +129,8 @@
     <string name="normal_notification">普通通知</string>
     <string name="normal_notification_summary">开启后移除媒体字段，按普通通知处理</string>
     <string name="focus_notification">焦点通知</string>
+    <string name="focus_notification_match_normal">焦点通知卡片跟随普通通知</string>
+    <string name="focus_notification_match_normal_summary">实验性：通知栏中的焦点通知卡片改用普通通知的背景和材质。切换后重新打开通知栏或重启系统界面生效。</string>
     <string name="outer_glow">外圈光效</string>
     <string name="out_effect_color">外圈光效颜色</string>
     <string name="restore_default">恢复默认</string>

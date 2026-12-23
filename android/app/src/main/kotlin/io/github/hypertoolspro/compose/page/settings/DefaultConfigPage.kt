@@ -37,6 +37,8 @@ import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.channel.STATUS_BAR_ICON_HIDE
 import io.github.hypertoolspro.compose.data.channel.STATUS_BAR_ICON_SHOW
 import io.github.hypertoolspro.compose.data.channel.STATUS_BAR_ICON_SYSTEM
+import io.github.hypertoolspro.compose.data.rememberBooleanPreference
+import io.github.hypertoolspro.compose.page.settings.appearance.KEY_FOCUS_NOTIFICATION_MATCH_NORMAL
 import io.github.hypertoolspro.compose.page.settings.extensions.DownloadManagerHookContent
 import io.github.hypertoolspro.compose.page.settings.extensions.ExtensionSettingsDetail
 import io.github.hypertoolspro.compose.page.settings.extensions.RESTART_SCOPE_DOWNLOAD_MANAGER
@@ -66,6 +68,11 @@ internal fun DefaultConfigPage(
     var showTimeoutDialog by remember { mutableStateOf(false) }
     var showRestartDialog by remember { mutableStateOf(false) }
     val hookActions = rememberHookScopeActions()
+    val focusCardMatchNormal = rememberBooleanPreference(
+        prefs,
+        KEY_FOCUS_NOTIFICATION_MATCH_NORMAL,
+        false,
+    )
     val restartPackages = remember {
         RESTART_SCOPE_SYSTEM_UI + RESTART_SCOPE_XMSF +
             RESTART_SCOPE_SCREENSHOT + RESTART_SCOPE_DOWNLOAD_MANAGER
@@ -144,6 +151,16 @@ internal fun DefaultConfigPage(
                     onCheckedChange = { update(settings.copy(focusNotification = it)) },
                     title = stringResource(R.string.focus_notification),
                     summary = stringResource(R.string.focus_notification_summary),
+                    insideMargin = DEFAULT_ITEM_MARGIN,
+                )
+                SwitchPreference(switchColors = appSwitchColors(),
+                    checked = focusCardMatchNormal.value,
+                    onCheckedChange = {
+                        focusCardMatchNormal.value = it
+                        prefs.putBoolean(KEY_FOCUS_NOTIFICATION_MATCH_NORMAL, it)
+                    },
+                    title = stringResource(R.string.focus_notification_match_normal),
+                    summary = stringResource(R.string.focus_notification_match_normal_summary),
                     insideMargin = DEFAULT_ITEM_MARGIN,
                 )
                 SwitchPreference(switchColors = appSwitchColors(),

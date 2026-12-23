@@ -139,6 +139,7 @@ internal object RemotePrefsRouting {
         "pref_island_top_offset",
         "pref_island_text_color_mode",
         "pref_focus_notification_text_color_mode",
+        "pref_focus_notification_match_normal",
         "pref_media_notification_text_color_mode",
         "pref_island_blur_small_enabled",
         "pref_island_blur_small_radius",

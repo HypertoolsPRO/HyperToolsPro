@@ -123,6 +123,8 @@
     <string name="normal_notification">Normal notification</string>
     <string name="normal_notification_summary">Remove media fields and handle it as a normal notification when enabled</string>
     <string name="focus_notification">Focus notification</string>
+    <string name="focus_notification_match_normal">Match normal notification cards</string>
+    <string name="focus_notification_match_normal_summary">Experimental: notification-shade focus cards use the normal notification background and material. Reopen the shade or restart System UI after changing.</string>
     <string name="outer_glow">Outer glow</string>
     <string name="out_effect_color">Outer glow color</string>
     <string name="restore_default">Restore default</string>

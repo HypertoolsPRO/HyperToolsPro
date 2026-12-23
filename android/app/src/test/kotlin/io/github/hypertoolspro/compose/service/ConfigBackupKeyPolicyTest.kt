@@ -19,5 +19,6 @@ class ConfigBackupKeyPolicyTest {
         assertTrue(ConfigBackupService.isBackupKey("pref_smooth_island"))
         assertTrue(ConfigBackupService.isBackupKey("pref_app_config_com.example"))
         assertTrue(ConfigBackupService.isBackupKey("pref_generic_whitelist"))
+        assertTrue(ConfigBackupService.isBackupKey("pref_focus_notification_match_normal"))
     }
 }

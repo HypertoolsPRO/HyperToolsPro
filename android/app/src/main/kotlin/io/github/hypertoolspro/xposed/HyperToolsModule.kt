@@ -36,6 +36,7 @@ import io.github.hypertoolspro.xposed.hook.DownloadHook
 import io.github.hypertoolspro.xposed.hook.FocusNotifStatusBarIconHook
 import io.github.hypertoolspro.xposed.hook.IslandMiniBarHook
 import io.github.hypertoolspro.xposed.hook.NotificationMiniBarHook
+import io.github.hypertoolspro.xposed.hook.FocusNotificationCardStyleHook
 import io.github.hypertoolspro.xposed.hook.FocusNotificationTextColorHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.extensions.FaceUnlockStateHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.lockscreen.LockscreenFaceUnlockUiHook
@@ -179,6 +180,7 @@ class HyperToolsModule : XposedModule() {
                 IslandFontTuningHook.init(this, param)
                 IslandTextAlignHook.init(this, param)
                 FocusNotificationTextColorHook.init(this, param)
+                FocusNotificationCardStyleHook.init(this, param)
                 MediaNotificationTextColorHook.init(this, param)
                 TextShadeHook.init(this, param)
                 IslandDimenHook.init(this, param)
