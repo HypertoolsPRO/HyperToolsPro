@@ -44,6 +44,8 @@ internal object PetIslandNotification {
     private var cachedId = ""
     private var atlas: PetAtlas? = null
     private var postedExpandable: Boolean? = null
+    private var postedShowNotificationCenter: Boolean? = null
+    private var postedHideOnLockScreen: Boolean? = null
     // The native image slots keep the capsule wide enough for the SystemUI overlay.
     private val islandSpace by lazy { Icon.createWithBitmap(Bitmap.createBitmap(96, 48, Bitmap.Config.ARGB_8888)) }
     private val compactMarker by lazy { Icon.createWithBitmap(Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)) }
@@ -67,6 +69,9 @@ internal object PetIslandNotification {
         if (!prefs.getBoolean(IslandMaster.PREF_KEY, IslandMaster.DEFAULT)) {
             cachedId = ""
             atlas = null
+            postedExpandable = null
+            postedShowNotificationCenter = null
+            postedHideOnLockScreen = null
             cancel(app)
             return
         }
@@ -74,6 +79,9 @@ internal object PetIslandNotification {
         if (!isSeparateEnabled(prefs, id)) {
             cachedId = ""
             atlas = null
+            postedExpandable = null
+            postedShowNotificationCenter = null
+            postedHideOnLockScreen = null
             cancel(app)
             return
         }
@@ -82,6 +90,9 @@ internal object PetIslandNotification {
         if (model == null) {
             cachedId = ""
             atlas = null
+            postedExpandable = null
+            postedShowNotificationCenter = null
+            postedHideOnLockScreen = null
             cancel(app)
             return
         }
@@ -130,7 +141,9 @@ internal object PetIslandNotification {
                 showNotification = showNotificationCenter,
                 islandOnly = !expandable,
                 isOngoing = true,
-                clearBeforePost = postedExpandable != expandable,
+                clearBeforePost = postedExpandable != expandable ||
+                    postedShowNotificationCenter != showNotificationCenter ||
+                    postedHideOnLockScreen != hideOnLockScreen,
                 contentIntent = if (expandable) null else careIntent(app, model.id, CatCare.Pet),
                 preserveStatusBarSmallIcon = false,
                 updatable = true,
@@ -148,6 +161,8 @@ internal object PetIslandNotification {
                 notificationSilent = true,
             ))
             postedExpandable = expandable
+            postedShowNotificationCenter = showNotificationCenter
+            postedHideOnLockScreen = hideOnLockScreen
         }
 
         if (effectiveAction == null) {
@@ -225,6 +240,8 @@ internal object PetIslandNotification {
 
     private fun cancel(context: Context) {
         postedExpandable = null
+        postedShowNotificationCenter = null
+        postedHideOnLockScreen = null
         val intent = Intent(IslandDispatcher.ACTION_CANCEL).setPackage("com.android.systemui")
             .putExtra(IslandDispatcher.EXTRA_NOTIF_ID, PET_ISLAND_NOTIFICATION_ID)
         if (android.os.Build.VERSION.SDK_INT >= 34) {
