@@ -481,6 +481,11 @@ internal fun AppsPage(
             PageTopAppBar(
                 title = if (selectionMode) {
                     stringResource(R.string.selected_count, selectedPackages.size)
+                } else if (onBack != null) {
+                    stringResource(
+                        if (selectedMode == 0) R.string.notification_island_apps
+                        else R.string.toast_island_apps,
+                    )
                 } else {
                     stringResource(R.string.app_adaptation)
                 },
@@ -554,18 +559,20 @@ internal fun AppsPage(
                             query = query,
                             onQueryChange = { query = it },
                         )
-                        PageTabRow(
-                            tabs = listOf(
-                                stringResource(R.string.notification_mode),
-                                stringResource(R.string.toast_mode),
-                            ),
-                            selectedIndex = selectedMode,
-                            onSelect = {
-                                onSelectedModeChange(it)
-                                leaveSelectionMode()
-                            },
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
+                        if (onBack == null) {
+                            PageTabRow(
+                                tabs = listOf(
+                                    stringResource(R.string.notification_mode),
+                                    stringResource(R.string.toast_mode),
+                                ),
+                                selectedIndex = selectedMode,
+                                onSelect = {
+                                    onSelectedModeChange(it)
+                                    leaveSelectionMode()
+                                },
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

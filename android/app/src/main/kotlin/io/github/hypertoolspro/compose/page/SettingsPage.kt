@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,6 +87,17 @@ internal fun SettingsPage(
     onOpenApps: (Int) -> Unit,
 ) {
     val islandMaster = rememberBooleanPreference(prefs, IslandMaster.PREF_KEY, IslandMaster.DEFAULT)
+    var appCountRevision by remember { mutableIntStateOf(0) }
+    DisposableEffect(prefs) {
+        val unregister = prefs.addChangeListener { key ->
+            if (key == "pref_generic_whitelist" || key.startsWith("pref_app_config_")) {
+                appCountRevision++
+            }
+        }
+        onDispose(unregister)
+    }
+    val notificationAppCount = remember(appCountRevision) { prefs.enabledAppCount() }
+    val toastAppCount = remember(appCountRevision) { prefs.toastEnabledAppCount() }
     CollapsingPage(
         title = stringResource(R.string.nav_island_settings),
     ) {
@@ -92,12 +108,14 @@ internal fun SettingsPage(
             ) {
                 IslandAppShortcutCard(
                     title = stringResource(R.string.notification_island_apps),
+                    summary = stringResource(R.string.enabled_apps_count, notificationAppCount),
                     icon = MiuixIcons.Symbol.Notifications.imageVector,
                     modifier = Modifier.weight(1f),
                     onClick = { onOpenApps(0) },
                 )
                 IslandAppShortcutCard(
                     title = stringResource(R.string.toast_island_apps),
+                    summary = stringResource(R.string.enabled_apps_count, toastAppCount),
                     icon = MiuixIcons.Symbol.Messages.imageVector,
                     modifier = Modifier.weight(1f),
                     onClick = { onOpenApps(1) },
@@ -154,6 +172,7 @@ internal fun SettingsPage(
 @Composable
 private fun IslandAppShortcutCard(
     title: String,
+    summary: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -187,6 +206,13 @@ private fun IslandAppShortcutCard(
             color = MiuixTheme.colorScheme.onSurface,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = summary,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 12.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
