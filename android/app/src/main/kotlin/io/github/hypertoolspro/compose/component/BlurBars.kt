@@ -65,13 +65,23 @@ internal fun BarBlurHost(
     captureForEffects: Boolean = false,
     captureForGlass: Boolean = true,
     preserveWallpaperAtEdges: Boolean = false,
+    /**
+     * Keep recording for the duration of scrolls. The bottom navigation bar uses this: its Os4
+     * GlassNavigationBar fallback loses its labels and selection indicator when the backdrop is
+     * removed, so only page headers may skip their scrolling capture.
+     */
+    captureWhileScrolling: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
     val captureEnabled = LocalGlassEffectsEnabled.current &&
         (captureForEffects || (captureForGlass && isGlassEnabled()))
     // Only subscribe to scroll activity when this host would otherwise record the page.
-    val scrolling = if (captureEnabled) LocalGlassScrolling.current.value else false
+    val scrolling = if (captureEnabled && !captureWhileScrolling) {
+        LocalGlassScrolling.current.value
+    } else {
+        false
+    }
     val capture = captureEnabled && !scrolling
     val sharedWallpaper = LocalSharedPageWallpaper.current?.backdrop
     val showWallpaperThroughCapture = preserveWallpaperAtEdges && LocalAppWallpaper.current?.image != null

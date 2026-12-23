@@ -446,6 +446,7 @@ internal fun HyperToolsApp(
             captureForEffects = navigationBarGlassEnabled ||
                 rootNavigationState.requiresBackdropCapture(bottomBarHidden),
             captureForGlass = false,
+            captureWhileScrolling = true,
         ) {
         Scaffold(
             modifier = Modifier
