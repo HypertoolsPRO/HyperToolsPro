@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,6 +35,8 @@ import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,6 +55,7 @@ internal const val DEFAULT_WALLPAPER_DARK_BRIGHTNESS = 70L
 internal const val DEFAULT_WALLPAPER_BLUR_RADIUS = 0L
 internal const val DEFAULT_WALLPAPER_BRIGHTNESS = 100L
 private const val MAX_WALLPAPER_IMAGE_EDGE = 2560
+private const val BLUR_DEBOUNCE_MILLIS = 120L
 
 internal val LocalAppWallpaper = staticCompositionLocalOf<AppWallpaperState?> { null }
 
@@ -73,7 +77,76 @@ internal class AppWallpaperState(
     var busy by mutableStateOf(true)
         private set
 
+    private var blurredImageCache by mutableStateOf<ImageBitmap?>(null)
+    private var blurredRadiusCache by mutableLongStateOf(-1L)
+    private var blurredSource: ImageBitmap? = null
+    private var blurJob: Job? = null
+    private var pendingBlurRadius = -1L
+    private var pendingBlurSource: ImageBitmap? = null
+
     private val file = AtomicFile(File(context.filesDir, "app_wallpaper.webp"))
+
+    /** Reusable pre-blurred wallpaper for [radius]; null while the CPU pass is still pending. */
+    fun blurredFor(radius: Long): ImageBitmap? {
+        val target = image ?: return null
+        return if (radius > 0L && blurredRadiusCache == radius && blurredSource === target) {
+            blurredImageCache
+        } else {
+            null
+        }
+    }
+
+    /**
+     * Generate the blurred wallpaper once, then reuse it. Fast slider movement is debounced; the
+     * caller keeps its GPU-blur fallback until the bitmap is ready.
+     */
+    fun prepareBlur(radius: Long) {
+        val validRadius = radius.coerceIn(0, MAX_WALLPAPER_BLUR_RADIUS)
+        val target = image
+        if (validRadius <= 0L || target == null) {
+            resetBlur()
+            return
+        }
+        if (blurredRadiusCache == validRadius && blurredSource === target && blurredImageCache != null) return
+        if (pendingBlurRadius == validRadius && pendingBlurSource === target && blurJob?.isActive == true) return
+
+        blurJob?.cancel()
+        pendingBlurRadius = validRadius
+        pendingBlurSource = target
+        blurredImageCache = null
+        blurredRadiusCache = -1L
+        blurredSource = null
+
+        val metrics = context.resources.displayMetrics
+        val density = metrics.density
+        val screenMaxEdge = maxOf(metrics.widthPixels, metrics.heightPixels)
+        blurJob = scope.launch {
+            delay(BLUR_DEBOUNCE_MILLIS)
+            val result = withContext(Dispatchers.Default) {
+                runCatching { blurWallpaper(target, validRadius, density, screenMaxEdge) }.getOrNull()
+            }
+            if (image === target && pendingBlurRadius == validRadius) {
+                blurJob = null
+                pendingBlurRadius = -1L
+                pendingBlurSource = null
+                if (result != null) {
+                    blurredImageCache = result
+                    blurredRadiusCache = validRadius
+                    blurredSource = target
+                }
+            }
+        }
+    }
+
+    private fun resetBlur() {
+        blurJob?.cancel()
+        blurJob = null
+        pendingBlurRadius = -1L
+        pendingBlurSource = null
+        blurredImageCache = null
+        blurredRadiusCache = -1L
+        blurredSource = null
+    }
 
     suspend fun load() {
         image = withContext(Dispatchers.IO) {
@@ -83,6 +156,7 @@ internal class AppWallpaperState(
                 null
             }
         }
+        resetBlur()
         busy = false
     }
 
@@ -102,7 +176,10 @@ internal class AppWallpaperState(
                         }
                     }
                 }
-                result.onSuccess { image = it }.onFailure { onFailure() }
+                result.onSuccess {
+                    image = it
+                    resetBlur()
+                }.onFailure { onFailure() }
             } finally {
                 busy = false
             }
@@ -181,11 +258,22 @@ internal fun AppWallpaperImage(
             ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(brightness, brightness, brightness, 1f) })
         }
     }
-    val blurRadius = wallpaper.blurRadius.coerceIn(0, MAX_WALLPAPER_BLUR_RADIUS).toInt().dp
+    val blurRadiusValue = wallpaper.blurRadius.coerceIn(0, MAX_WALLPAPER_BLUR_RADIUS)
+    val blurRadius = blurRadiusValue.toInt().dp
+    val blurred = wallpaper.blurredFor(blurRadiusValue)
+    LaunchedEffect(wallpaper, image, blurRadiusValue) {
+        wallpaper.prepareBlur(blurRadiusValue)
+    }
     Image(
-        bitmap = image,
+        // Reuse the CPU-blurred bitmap when available; the RenderEffect is only the live preview
+        // fallback while a new radius is being generated.
+        bitmap = blurred ?: image,
         contentDescription = null,
-        modifier = modifier.blur(blurRadius, BlurredEdgeTreatment.Rectangle),
+        modifier = if (blurRadiusValue > 0L && blurred == null) {
+            modifier.blur(blurRadius, BlurredEdgeTreatment.Rectangle)
+        } else {
+            modifier
+        },
         contentScale = ContentScale.Crop,
         colorFilter = colorFilter,
     )

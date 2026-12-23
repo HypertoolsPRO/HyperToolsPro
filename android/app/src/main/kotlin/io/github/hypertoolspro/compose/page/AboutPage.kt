@@ -76,6 +76,7 @@ import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.service.AppRelease
 import io.github.hypertoolspro.compose.component.LocalSharedPageWallpaper
 import io.github.hypertoolspro.compose.theme.LocalAppWallpaper
+import io.github.hypertoolspro.compose.theme.LocalGlassScrolling
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
@@ -628,9 +629,10 @@ private fun DrawScope.drawAboutGradientField(
 
 @Composable
 private fun rememberAboutAnimationTime(running: Boolean): Float {
+    val scrolling = LocalGlassScrolling.current.value
     var animationTime by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(running) {
-        if (!running) return@LaunchedEffect
+    LaunchedEffect(running, scrolling) {
+        if (!running || scrolling) return@LaunchedEffect
         var previousFrame = 0L
         while (true) {
             withFrameNanos { frameTime ->

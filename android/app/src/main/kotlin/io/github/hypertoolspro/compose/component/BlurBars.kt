@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.compose.component.liquid.rememberCombinedBackdrop
 import io.github.hypertoolspro.compose.theme.LocalAppWallpaper
 import io.github.hypertoolspro.compose.theme.LocalGlassEffectsEnabled
+import io.github.hypertoolspro.compose.theme.LocalGlassScrolling
 import io.github.hypertoolspro.compose.theme.UiGlassSettings
 import io.github.hypertoolspro.compose.theme.isGlassEnabled
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -67,7 +68,11 @@ internal fun BarBlurHost(
     content: @Composable () -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
-    val capture = LocalGlassEffectsEnabled.current && (captureForEffects || (captureForGlass && isGlassEnabled()))
+    val captureEnabled = LocalGlassEffectsEnabled.current &&
+        (captureForEffects || (captureForGlass && isGlassEnabled()))
+    // Only subscribe to scroll activity when this host would otherwise record the page.
+    val scrolling = if (captureEnabled) LocalGlassScrolling.current.value else false
+    val capture = captureEnabled && !scrolling
     val sharedWallpaper = LocalSharedPageWallpaper.current?.backdrop
     val showWallpaperThroughCapture = preserveWallpaperAtEdges && LocalAppWallpaper.current?.image != null
     val backdrop = if (capture && isRuntimeShaderSupported()) {

@@ -16,9 +16,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.compose.theme.AppWallpaperImage
 import io.github.hypertoolspro.compose.theme.LocalAppWallpaper
 import io.github.hypertoolspro.compose.theme.LocalCardGlassSettings
+import io.github.hypertoolspro.compose.theme.LocalGlassScrolling
 import io.github.hypertoolspro.compose.theme.isGlassEnabled
 import io.github.hypertoolspro.compose.theme.uiGlassMaterial
 import top.yukonga.miuix.kmp.basic.Card
@@ -139,13 +141,24 @@ internal fun AppCard(
     }
 
     val glass = LocalCardGlassSettings.current
+    val scrolling = LocalGlassScrolling.current.value
     val isDark = colorScheme.background.luminance() < 0.5f
     val shape = remember(cornerRadius) { GlassShape(cornerRadius) }
     val tint = color.copy(alpha = color.alpha * 0.3f * glass.tintStrength)
+    val glassMaterial = uiGlassMaterial(GlassMaterials.puredThinGlass(isDark), glass)
+    val material = remember(glassMaterial, scrolling) {
+        // Scrolling is the frame-rate sensitive moment: skip the per-card Gaussian pass and
+        // the two lighting layers, keeping the primary tint layer. Full glass returns on settle.
+        if (scrolling) {
+            glassMaterial.copy(blurRadius = 0.dp, second = null, third = null)
+        } else {
+            glassMaterial
+        }
+    }
     val panel = Modifier.glassPanel(
         backdrop = backdrop,
         shape = shape,
-        material = uiGlassMaterial(GlassMaterials.puredThinGlass(isDark), glass),
+        material = material,
         stroke = GlassEdgeStrokes.forTheme(isDark),
         shadow = null,
         shading = false,

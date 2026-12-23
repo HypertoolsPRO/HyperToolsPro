@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.component.AppActionButton
 import io.github.hypertoolspro.compose.component.LocalWallpaperCardBackdrop
+import io.github.hypertoolspro.compose.theme.LocalGlassScrolling
 import io.github.hypertoolspro.compose.component.glassPill
 import io.github.hypertoolspro.compose.component.imageVector
 import io.github.hypertoolspro.compose.theme.LocalCardGlassSettings
@@ -98,6 +99,7 @@ internal fun DenScene(
     encounter: DenEncounter?,
     onEncounterDone: (DenEncounter, Boolean) -> Unit,
 ) {
+    val scrolling = LocalGlassScrolling.current.value
     val dark = MiuixTheme.colorScheme.background.luminance() < 0.45f
     val ink = if (dark) Color(0xffffe6dd) else Color(0xff4b312d)
     val glass = isGlassEnabled(LocalCardGlassSettings.current)
@@ -165,7 +167,7 @@ internal fun DenScene(
             }
             if (model != null) key(model.id) {
                 DenPetStage(
-                    sprite, state, reaction, reactionId, previewPaused, onPet,
+                    sprite, state, reaction, reactionId, previewPaused || scrolling, onPet,
                     careAnimation = careAnimation,
                     onCareAnimationFinished = onCareAnimationFinished,
                     modifier = Modifier.matchParentSize().then(arriving),
