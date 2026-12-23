@@ -1,6 +1,7 @@
 package io.github.hypertoolspro.xposed
 
 import io.github.hypertoolspro.xposed.hook.AssistantWidgetHook
+import io.github.hypertoolspro.xposed.hook.home.PetWidgetLiquidGlassHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.DynamicIslandVisibilityHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.BackGround.IslandBlurHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.outline.IslandOutlineHook
@@ -246,6 +247,8 @@ class HyperToolsModule : XposedModule() {
                 if (LockscreenWidgetPageHook.isDeviceCenterMode()) {
                     LockscreenNegativePageHook.init(this, param)
                 }
+
+            "com.miui.home" -> PetWidgetLiquidGlassHook.init(this, param)
 
             "com.miui.personalassistant" ->
                 if (legacyProcessName == "com.miui.personalassistant") {

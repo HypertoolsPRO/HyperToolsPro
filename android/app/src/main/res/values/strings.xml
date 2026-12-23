@@ -518,7 +518,7 @@
     <string name="blur_effect_pet_widget_section">Pet widget</string>
     <string name="pet_widget_home_glass">Home widget card blur</string>
     <string name="pet_widget_assistant_glass">Negative screen widget card blur</string>
-    <string name="pet_widget_glass_effect_summary">Shared by the desktop and negative-screen pet cards; module-rendered frosted glass with wallpaper-aware text</string>
+    <string name="pet_widget_glass_effect_summary">Shared by the desktop and negative-screen cards; desktop live liquid glass uses the module liquid-glass material and requires the system launcher scope in LSPosed</string>
     <string name="pet_widget_glass">Pet widget card blur</string>
     <string name="pet_widget_card_blur">Card blur strength</string>
     <string name="pet_widget_card_blur_summary">Adjusts the frosted strength of the weather, calendar, and care cards together</string>

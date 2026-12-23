@@ -104,7 +104,7 @@ class PetWidgetProvider : AppWidgetProvider() {
         private const val TAG = "PetWidget"
         private const val ACTION_REFRESH = "io.github.hypertoolspro.pet.action.WIDGET_REFRESH"
         private const val KEY_WIDGET_VERSION = "widget_version"
-        private const val WIDGET_LAYOUT_REVISION = 11L
+        private const val WIDGET_LAYOUT_REVISION = 12L
         private const val ACTION_CARE_FEED = "io.github.hypertoolspro.pet.action.WIDGET_CARE_FEED"
         private const val ACTION_CARE_PLAY = "io.github.hypertoolspro.pet.action.WIDGET_CARE_PLAY"
         private const val ACTION_CARE_REST = "io.github.hypertoolspro.pet.action.WIDGET_CARE_REST"
@@ -277,7 +277,7 @@ class PetWidgetProvider : AppWidgetProvider() {
 
         private fun buildViews(context: Context, glass: Boolean, blurLevel: Int): RemoteViews {
             val app = context.applicationContext
-            val views = RemoteViews(app.packageName, R.layout.pet_widget_v6)
+            val views = RemoteViews(app.packageName, R.layout.pet_widget_v7)
             val prefs = FlutterPrefsRepository(app)
             val id = prefs.getString(CatDenSettings.MODEL_ID)
             val state = if (isPetModelId(id)) CatDenStore(app, id).read() else null
@@ -420,6 +420,12 @@ class PetWidgetProvider : AppWidgetProvider() {
             }
             // The outer pet panel stays transparent; only the inner cards carry the glass effect.
             // Use native rounded backgrounds so card/button corner radii render cleanly.
+            // The home-side liquid-glass hook reads this hidden marker; keeping it
+            // in RemoteViews avoids a preference-sync race with an external process.
+            views.setTextViewText(
+                R.id.pet_widget_glass_state,
+                "${if (glass) 1 else 0}:$level",
+            )
             views.setInt(R.id.pet_widget_root, "setBackgroundResource", android.R.color.transparent)
             views.setInt(R.id.pet_widget_weather_card, "setBackgroundResource", card)
             views.setInt(R.id.pet_widget_calendar_card, "setBackgroundResource", card)
