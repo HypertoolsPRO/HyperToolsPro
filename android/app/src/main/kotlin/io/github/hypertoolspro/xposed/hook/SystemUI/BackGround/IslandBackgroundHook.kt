@@ -972,6 +972,12 @@ object IslandBackgroundHook : BaseHook() {
                     if (petAfter) {
                         val target = 1f - petSeparateTransparency / 100f
                         applyPetBackgroundLayersForContent(contentView, target, access)
+                        applyPetStateMasks(contentView, target)
+                        // Pet transparency is the final visual override. Generic
+                        // island mask/material clearing must not run after it,
+                        // otherwise custom island materials and blur make the
+                        // pet background opaque again on HyperOS 4.
+                        return@intercept result
                     } else if (petBefore && contentView != null) {
                         restorePetBackgroundLayersForContent(contentView, access)
                     }
