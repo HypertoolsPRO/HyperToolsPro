@@ -100,6 +100,7 @@ object IslandBackgroundHook : BaseHook() {
     private val petClearedStateContents = Collections.synchronizedSet(
         Collections.newSetFromMap(WeakHashMap<Any, Boolean>()),
     )
+    private val petManagedAccess = ConcurrentHashMap<Class<*>, ManagedLayerAccess>()
     private val refreshImages = Runnable {
         synchronized(backgroundViews) { backgroundViews.keys.toList() }.forEach { view ->
             if (!view.isAttachedToWindow) return@forEach
@@ -497,9 +498,7 @@ object IslandBackgroundHook : BaseHook() {
                     ) {
                         val target = 1f - petSeparateTransparency / 100f
                         applyPetBackgroundViewAlpha(bgView, target)
-                        runCatching {
-                            createManagedLayerAccess(content.javaClass, includeOs4Mask = true)
-                        }.getOrNull()?.let {
+                        petAccessFor(content.javaClass)?.let {
                             applyPetBackgroundAlpha(content, it, target)
                         }
                     }
@@ -529,8 +528,8 @@ object IslandBackgroundHook : BaseHook() {
                     val target = 1f - petSeparateTransparency / 100f
                     val applied = runCatching {
                         applyPetBackgroundViewAlpha(bgView, target)
-                        createManagedLayerAccess(content.javaClass, includeOs4Mask = true)
-                            .let { applyPetBackgroundAlpha(content, it, target) }
+                        petAccessFor(content.javaClass)
+                            ?.let { applyPetBackgroundAlpha(content, it, target) }
                         applyPetStateMasks(content, target)
                         findMethod(bgViewClass, "scheduleUpdate")?.invoke(bgView)
                         true
@@ -815,9 +814,7 @@ object IslandBackgroundHook : BaseHook() {
                     cleanup.clear(view)
                     view.background?.setAlpha((target * 255f).roundToInt().coerceIn(0, 255))
                     view.invalidate()
-                    val access = runCatching {
-                        createManagedLayerAccess(contentView.javaClass, includeOs4Mask = true)
-                    }.getOrNull()
+                    val access = petAccessFor(contentView.javaClass)
                     applyPetBackgroundLayersForContent(contentView, target, access)
                     petClearedStateContents.add(contentView)
                     return@intercept null
@@ -1120,18 +1117,33 @@ object IslandBackgroundHook : BaseHook() {
         return null
     }
 
+    private fun petAccessFor(contentClass: Class<*>): ManagedLayerAccess? {
+        petManagedAccess[contentClass]?.let { return it }
+        val access = runCatching {
+            createManagedLayerAccess(contentClass, includeOs4Mask = true)
+        }.getOrNull() ?: return null
+        petManagedAccess[contentClass] = access
+        return access
+    }
+
     private fun applyPetBackgroundAlpha(contentView: Any, access: ManagedLayerAccess, target: Float) {
         val container = runCatching { access.containerMethod.invoke(contentView) as? View }.getOrNull()
         if (container != null) {
-            container.background?.setAlpha((target * 255f).roundToInt().coerceIn(0, 255))
-            container.invalidate()
-            petTransparentContainers[container] = true
+            val background = container.background
+            if (background != null) {
+                val alpha = (target * 255f).roundToInt().coerceIn(0, 255)
+                if (background.alpha != alpha) {
+                    background.setAlpha(alpha)
+                    container.invalidate()
+                }
+                petTransparentContainers[container] = true
+            }
         }
         val mask = access.maskMethod?.let {
             runCatching { it.invoke(contentView) as? View }.getOrNull()
         }
         if (mask != null) {
-            mask.alpha = target
+            if (mask.alpha != target) mask.alpha = target
             petTransparentViews[mask] = true
         }
     }
@@ -1174,8 +1186,11 @@ object IslandBackgroundHook : BaseHook() {
             resolved?.clear(view)
             val background = view.background
             if (background != null) {
-                background.setAlpha((target * 255f).roundToInt().coerceIn(0, 255))
-                view.invalidate()
+                val alpha = (target * 255f).roundToInt().coerceIn(0, 255)
+                if (background.alpha != alpha) {
+                    background.setAlpha(alpha)
+                    view.invalidate()
+                }
             }
         }
         if (views.isNotEmpty()) petClearedStateContents.add(contentView)
@@ -1208,9 +1223,7 @@ object IslandBackgroundHook : BaseHook() {
         access: ManagedLayerAccess? = null,
         bgView: View? = findBackgroundView(contentView),
     ) {
-        val resolved = access ?: runCatching {
-            createManagedLayerAccess(contentView.javaClass, includeOs4Mask = true)
-        }.getOrNull()
+        val resolved = access ?: petAccessFor(contentView.javaClass)
         if (resolved != null) applyPetBackgroundAlpha(contentView, resolved, target)
         if (bgView != null) applyPetBackgroundViewAlpha(bgView, target)
     }
@@ -1229,9 +1242,7 @@ object IslandBackgroundHook : BaseHook() {
         bgView: View? = findBackgroundView(contentView),
     ) {
         if (hasPetBackgroundOverrides()) {
-            val resolved = access ?: runCatching {
-                createManagedLayerAccess(contentView.javaClass, includeOs4Mask = true)
-            }.getOrNull()
+            val resolved = access ?: petAccessFor(contentView.javaClass)
             if (resolved != null) {
                 val container = runCatching {
                     resolved.containerMethod.invoke(contentView) as? View
@@ -1266,9 +1277,7 @@ object IslandBackgroundHook : BaseHook() {
         for (bgView in views) {
             val content = (bgView as? ViewGroup)?.let(targets::findRealContentView) ?: continue
             if (contentIsSeparatePetIsland(content)) {
-                val access = runCatching {
-                    createManagedLayerAccess(content.javaClass, includeOs4Mask = true)
-                }.getOrNull()
+                val access = petAccessFor(content.javaClass)
                 applyPetBackgroundLayersForContent(content, target, access, bgView)
                 applyPetStateMasks(content, target)
             } else {
