@@ -132,12 +132,11 @@ internal val RESTART_SCOPE_SCREENSHOT = setOf(PKG_SCREENSHOT, PKG_SYSTEM_UI)
 
 internal enum class HookExtensionDetail {
     SystemUi,
-    SystemSettings,
-    SecurityCenter,
     Xmsf,
     DownloadManager,
     Screenshot,
     HomeAssistant,
+    Other,
 }
 
 internal enum class ExtensionSettingsDetail {

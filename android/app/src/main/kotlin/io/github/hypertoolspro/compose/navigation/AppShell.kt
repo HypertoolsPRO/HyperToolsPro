@@ -114,7 +114,6 @@ import io.github.hypertoolspro.compose.page.settings.extensions.LockscreenNegati
 import io.github.hypertoolspro.compose.page.settings.extensions.MusicIslandSpectrumPage
 import io.github.hypertoolspro.compose.page.settings.extensions.ScreenRecorderHookPage
 import io.github.hypertoolspro.compose.page.settings.extensions.ScreenshotHookPage
-import io.github.hypertoolspro.compose.page.settings.extensions.SecurityCenterHookPage
 import io.github.hypertoolspro.compose.page.settings.extensions.SystemSettingsHookPage
 import io.github.hypertoolspro.compose.page.settings.extensions.SystemUiHookPage
 import io.github.hypertoolspro.compose.page.settings.extensions.ExtensionSettingsDetail
@@ -530,6 +529,9 @@ internal fun HyperToolsApp(
                                     onOpenReferences = { openSettingsDetail(SettingsDetail.References) },
                                     onOpenDebugTools = { openSettingsDetail(SettingsDetail.DebugTools) },
                                     onOpenMisc = { openSettingsDetail(SettingsDetail.Misc) },
+                                    onOpenSystemSettings = {
+                                        openSettingsDetail(SettingsDetail.SystemSettings)
+                                    },
                                     onOpenTheme = { openSettingsDetail(SettingsDetail.Theme) },
                                     onOpenPreset = { openSettingsDetail(SettingsDetail.Preset) },
                                 )
@@ -630,8 +632,16 @@ internal fun HyperToolsApp(
                                         themeSubpageShown = true
                                     },
                                 )
-                                SettingsDetail.HideBehavior -> HideBehaviorPage(prefs, ::closeDetail)
-                                SettingsDetail.DefaultConfig -> DefaultConfigPage(prefs, ::closeDetail)
+                                SettingsDetail.HideBehavior -> HideBehaviorPage(
+                                    prefs = prefs,
+                                    onBack = ::closeDetail,
+                                    onOpenOther = { extensionDetail = HookExtensionDetail.Other },
+                                )
+                                SettingsDetail.DefaultConfig -> DefaultConfigPage(
+                                    prefs = prefs,
+                                    onBack = ::closeDetail,
+                                    onOpenExtension = { extensionDetail = it },
+                                )
                                 SettingsDetail.Preset -> PresetConfigPage(
                                     prefs = prefs,
                                     onBack = ::closeDetail,
@@ -651,7 +661,6 @@ internal fun HyperToolsApp(
                                     startOnSettings = denOpensOnSettings,
                                     onManageModels = ::openPetModels,
                                 )
-                                SettingsDetail.Other -> IslandOtherPage(prefs, ::closeDetail)
                                 SettingsDetail.References -> ReferencesPage(::closeDetail)
                                 SettingsDetail.UpdateHistory -> UpdateHistoryPage(::closeDetail)
                                 SettingsDetail.BackupRestore -> BackupRestorePage(::closeDetail)
@@ -672,6 +681,10 @@ internal fun HyperToolsApp(
                                         extensionSubDetail = null
                                         extensionDetail = it
                                     },
+                                    onBack = ::closeDetail,
+                                )
+                                SettingsDetail.SystemSettings -> SystemSettingsHookPage(
+                                    prefs = prefs,
                                     onBack = ::closeDetail,
                                 )
                                 SettingsDetail.Onboarding -> OnboardingPage(
@@ -735,14 +748,6 @@ internal fun HyperToolsApp(
                                         extensionDetail = null
                                     },
                                 )
-                                HookExtensionDetail.SystemSettings -> SystemSettingsHookPage(
-                                    prefs = prefs,
-                                    onBack = { extensionDetail = null },
-                                )
-                                HookExtensionDetail.SecurityCenter -> SecurityCenterHookPage(
-                                    prefs = prefs,
-                                    onBack = { extensionDetail = null },
-                                )
                                 HookExtensionDetail.Xmsf -> XmsfHookPage(
                                     prefs = prefs,
                                     onBack = { extensionDetail = null },
@@ -756,6 +761,10 @@ internal fun HyperToolsApp(
                                     onBack = { extensionDetail = null },
                                 )
                                 HookExtensionDetail.HomeAssistant -> HomeAssistantPage(
+                                    prefs = prefs,
+                                    onBack = { extensionDetail = null },
+                                )
+                                HookExtensionDetail.Other -> IslandOtherPage(
                                     prefs = prefs,
                                     onBack = { extensionDetail = null },
                                 )

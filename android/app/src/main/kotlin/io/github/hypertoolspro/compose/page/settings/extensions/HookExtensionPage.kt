@@ -35,17 +35,11 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Blocklist
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
-import top.yukonga.miuix.kmp.icon.symbol.Community
-import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
-import top.yukonga.miuix.kmp.icon.symbol.Layers
-import top.yukonga.miuix.kmp.icon.symbol.ScreenCapture
-import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private data class HookAppEntry(
+internal data class HookAppEntry(
     val detail: HookExtensionDetail,
     /** 关联的应用包名；为空表示这是模块自身的扩展（如 Home Assistant），只显示回退图标。 */
     val packages: List<String> = emptyList(),
@@ -65,42 +59,6 @@ internal fun HookExtensionPage(
 ) {
     val entries = remember {
         listOf(
-            HookAppEntry(
-                detail = HookExtensionDetail.SystemUi,
-                packages = listOf(PKG_SYSTEM_UI),
-                title = R.string.system_ui,
-                fallbackIcon = MiuixIcons.Symbol.Layers.imageVector,
-            ),
-            HookAppEntry(
-                detail = HookExtensionDetail.SystemSettings,
-                packages = listOf(PKG_SETTINGS),
-                title = R.string.system_settings,
-                fallbackIcon = MiuixIcons.Symbol.Settings.imageVector,
-            ),
-            HookAppEntry(
-                detail = HookExtensionDetail.SecurityCenter,
-                packages = listOf(PKG_SECURITY_CENTER),
-                title = R.string.ext_permission_manager,
-                fallbackIcon = MiuixIcons.Symbol.Blocklist.imageVector,
-            ),
-            HookAppEntry(
-                detail = HookExtensionDetail.Xmsf,
-                packages = listOf(PKG_XMSF),
-                title = R.string.xmsf,
-                fallbackIcon = MiuixIcons.Symbol.Community.imageVector,
-            ),
-            HookAppEntry(
-                detail = HookExtensionDetail.Screenshot,
-                packages = listOf(PKG_SCREENSHOT),
-                title = R.string.ext_screenshot,
-                fallbackIcon = MiuixIcons.Symbol.ScreenCapture.imageVector,
-            ),
-            HookAppEntry(
-                detail = HookExtensionDetail.DownloadManager,
-                packages = listOf(PKG_DOWNLOAD_MANAGER),
-                title = R.string.ext_download_manager,
-                fallbackIcon = MiuixIcons.Symbol.Download.imageVector,
-            ),
             HookAppEntry(
                 detail = HookExtensionDetail.HomeAssistant,
                 title = R.string.ext_home_assistant,
@@ -129,7 +87,7 @@ internal fun HookExtensionPage(
 }
 
 @Composable
-private fun HookAppRow(
+internal fun HookAppRow(
     entry: HookAppEntry,
     onClick: () -> Unit,
 ) {

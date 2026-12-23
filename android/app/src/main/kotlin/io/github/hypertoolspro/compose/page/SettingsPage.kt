@@ -20,7 +20,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Ai
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.GridView
-import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Pin
 import top.yukonga.miuix.kmp.icon.symbol.Smile
 import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
@@ -33,7 +32,6 @@ internal enum class SettingsDetail {
     DefaultConfig,
     AiConfig,
     Misc,
-    Other,
     References,
     UpdateHistory,
     BackupRestore,
@@ -42,6 +40,7 @@ internal enum class SettingsDetail {
     CatDen,
     MoreIslands,
     HookExtension,
+    SystemSettings,
     Onboarding,
     Preset,
     DebugTools,
@@ -101,9 +100,6 @@ internal fun SettingsPage(
                 }
                 SettingsActionWithArrow(stringResource(R.string.cat_den_title), MiuixIcons.Symbol.Smile.imageVector) {
                     onOpenDetail(SettingsDetail.CatDen)
-                }
-                SettingsActionWithArrow(stringResource(R.string.other), MiuixIcons.Symbol.More.imageVector) {
-                    onOpenDetail(SettingsDetail.Other)
                 }
             }
         }

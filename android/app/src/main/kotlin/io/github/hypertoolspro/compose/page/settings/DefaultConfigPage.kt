@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.R
+import io.github.hypertoolspro.compose.component.imageVector
 import io.github.hypertoolspro.compose.component.AppActionTextButton
 import io.github.hypertoolspro.compose.component.AppActionButton
 import io.github.hypertoolspro.compose.component.AppTextField
@@ -35,8 +36,20 @@ import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.channel.STATUS_BAR_ICON_HIDE
 import io.github.hypertoolspro.compose.data.channel.STATUS_BAR_ICON_SHOW
 import io.github.hypertoolspro.compose.data.channel.STATUS_BAR_ICON_SYSTEM
+import io.github.hypertoolspro.compose.page.settings.extensions.HookAppEntry
+import io.github.hypertoolspro.compose.page.settings.extensions.HookAppRow
+import io.github.hypertoolspro.compose.page.settings.extensions.HookExtensionDetail
+import io.github.hypertoolspro.compose.page.settings.extensions.PKG_DOWNLOAD_MANAGER
+import io.github.hypertoolspro.compose.page.settings.extensions.PKG_SCREENSHOT
+import io.github.hypertoolspro.compose.page.settings.extensions.PKG_SYSTEM_UI
+import io.github.hypertoolspro.compose.page.settings.extensions.PKG_XMSF
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Community
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Layers
+import top.yukonga.miuix.kmp.icon.symbol.ScreenCapture
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
@@ -44,6 +57,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 internal fun DefaultConfigPage(
     prefs: FlutterPrefsRepository,
     onBack: () -> Unit,
+    onOpenExtension: (HookExtensionDetail) -> Unit,
 ) {
     var settings by remember { mutableStateOf(prefs.defaultConfigSettings()) }
     var timeoutText by remember { mutableStateOf(settings.timeout.toString()) }
@@ -64,6 +78,34 @@ internal fun DefaultConfigPage(
         stringResource(R.string.marquee_once_override),
         stringResource(R.string.marquee_twice_override),
     )
+    val extensionEntries = remember {
+        listOf(
+            HookAppEntry(
+                detail = HookExtensionDetail.SystemUi,
+                packages = listOf(PKG_SYSTEM_UI),
+                title = R.string.system_ui,
+                fallbackIcon = MiuixIcons.Symbol.Layers.imageVector,
+            ),
+            HookAppEntry(
+                detail = HookExtensionDetail.Xmsf,
+                packages = listOf(PKG_XMSF),
+                title = R.string.xmsf,
+                fallbackIcon = MiuixIcons.Symbol.Community.imageVector,
+            ),
+            HookAppEntry(
+                detail = HookExtensionDetail.Screenshot,
+                packages = listOf(PKG_SCREENSHOT),
+                title = R.string.ext_screenshot,
+                fallbackIcon = MiuixIcons.Symbol.ScreenCapture.imageVector,
+            ),
+            HookAppEntry(
+                detail = HookExtensionDetail.DownloadManager,
+                packages = listOf(PKG_DOWNLOAD_MANAGER),
+                title = R.string.ext_download_manager,
+                fallbackIcon = MiuixIcons.Symbol.Download.imageVector,
+            ),
+        )
+    }
     val statusBarIconValues = remember {
         listOf(STATUS_BAR_ICON_SHOW, STATUS_BAR_ICON_HIDE, STATUS_BAR_ICON_SYSTEM)
     }
@@ -263,6 +305,17 @@ internal fun DefaultConfigPage(
                             selectedColor = parseHexColor(settings.islandOuterGlowColor)
                             activeColorTarget = DefaultColorTarget.Island
                         },
+                    )
+                }
+            }
+        }
+        item {
+            SectionTitle(stringResource(R.string.hook_extension))
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                extensionEntries.forEach { entry ->
+                    HookAppRow(
+                        entry = entry,
+                        onClick = { onOpenExtension(entry.detail) },
                     )
                 }
             }
