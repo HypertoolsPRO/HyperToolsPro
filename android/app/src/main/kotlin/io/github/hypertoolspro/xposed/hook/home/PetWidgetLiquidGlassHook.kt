@@ -69,7 +69,6 @@ object PetWidgetLiquidGlassHook {
     private val cardIds = intArrayOf(
         R.id.pet_widget_weather_card,
         R.id.pet_widget_calendar_card,
-        R.id.pet_widget_large_card,
     )
     private val buttonIds = intArrayOf(
         R.id.pet_widget_feed,

@@ -1283,8 +1283,7 @@
     <string name="pet_widget_empty">No pet adopted yet</string>
     <string name="pet_widget_large_label">Pet · Large</string>
     <string name="pet_widget_large_description">4x2 pet widget with a large pet, date and clock, status, and feed/play/rest buttons</string>
-    <string name="pet_widget_large_status">Fullness %1$d%%  Mood %2$d%%
-Energy %3$d%%  Bond %4$d%%</string>
+    <string name="pet_widget_large_status">Fullness %1$d%%  Mood %2$d%%\nEnergy %3$d%%  Bond %4$d%%</string>
     <string name="pet_widget_large_date_placeholder">Dec 24 Thu</string>
     <string name="cat_den_show">Show pet on the island</string>
     <string name="cat_den_show_hint">Your pet comes out when the island has room</string>

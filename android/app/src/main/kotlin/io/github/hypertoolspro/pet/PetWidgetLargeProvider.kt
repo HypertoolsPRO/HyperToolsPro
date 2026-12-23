@@ -208,15 +208,6 @@ class PetWidgetLargeProvider : AppWidgetProvider() {
         val light = isLightWallpaper(app)
         val darkIcons = light
         val level = blurLevel.coerceIn(0, PET_WIDGET_GLASS_LEVEL_COUNT - 1)
-        val card = when {
-            !glass -> if (light) {
-                R.drawable.pet_widget_dashboard_card_light
-            } else {
-                R.drawable.pet_widget_dashboard_card
-            }
-            light -> PET_WIDGET_GLASS_CARD_LIGHT[level]
-            else -> PET_WIDGET_GLASS_CARD_DARK[level]
-        }
         val button = when {
             !glass -> if (light) {
                 R.drawable.pet_widget_action_button_light
@@ -228,7 +219,6 @@ class PetWidgetLargeProvider : AppWidgetProvider() {
         }
         views.setTextViewText(R.id.pet_widget_glass_state, "${if (glass) 1 else 0}:$level")
         views.setInt(R.id.pet_widget_root, "setBackgroundResource", android.R.color.transparent)
-        views.setInt(R.id.pet_widget_large_card, "setBackgroundResource", card)
         val actionIds = intArrayOf(
             R.id.pet_widget_feed,
             R.id.pet_widget_play,

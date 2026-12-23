@@ -1289,8 +1289,7 @@
     <string name="pet_widget_empty">还没有领养桌宠</string>
     <string name="pet_widget_large_label">桌宠 · 大尺寸</string>
     <string name="pet_widget_large_description">4×2 大尺寸桌宠组件：大尺寸宠物、日期时间、状态和喂食/陪玩/休息按钮</string>
-    <string name="pet_widget_large_status">饱腹 %1$d%%  心情 %2$d%%
-体力 %3$d%%  亲密 %4$d%%</string>
+    <string name="pet_widget_large_status">饱腹 %1$d%%  心情 %2$d%%\n体力 %3$d%%  亲密 %4$d%%</string>
     <string name="pet_widget_large_date_placeholder">12月24日周四</string>
     <string name="cat_den_show">在岛上显示宠物</string>
     <string name="cat_den_show_hint">岛上有空位时，宠物会出来活动</string>
