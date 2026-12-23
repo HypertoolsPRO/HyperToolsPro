@@ -1260,6 +1260,8 @@
     <string name="pet_display_fixed_width_enabled">强制覆盖单独岛宽度</string>
     <string name="pet_display_expandable">岛可展开</string>
     <string name="pet_display_expandable_hint">展开宠物岛即可打开迷你小窝，快速照顾宠物</string>
+    <string name="pet_display_hide_on_lockscreen">锁屏时不显示</string>
+    <string name="pet_display_hide_on_lockscreen_hint">锁屏时隐藏桌宠单独岛，解锁后恢复显示</string>
     <string name="pet_care_pet">摸摸</string>
     <string name="pet_care_rest">休息</string>
     <string name="pet_care_energy">体力</string>

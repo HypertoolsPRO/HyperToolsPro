@@ -300,6 +300,7 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
             CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY,
             CatDenSettings.DISPLAY_MODE,
             CatDenSettings.EXPANDABLE,
+            CatDenSettings.HIDE_ON_LOCKSCREEN,
             CatDenSettings.FIXED_WIDTH_ENABLED,
             CatDenSettings.FIXED_WIDTH,
             CatDenSettings.SHOW_IN_BOTTOM_BAR,

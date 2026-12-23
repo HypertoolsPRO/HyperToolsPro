@@ -1254,6 +1254,8 @@
     <string name="pet_display_fixed_width_enabled">Override Separate Island Width</string>
     <string name="pet_display_expandable">Expandable island</string>
     <string name="pet_display_expandable_hint">Expand the pet island to open the mini den and care for your pet</string>
+    <string name="pet_display_hide_on_lockscreen">Hide on lock screen</string>
+    <string name="pet_display_hide_on_lockscreen_hint">Hide the pet separate island while the screen is locked; it returns after unlock</string>
     <string name="pet_care_pet">Pet</string>
     <string name="pet_care_rest">Rest</string>
     <string name="pet_care_energy">Energy</string>

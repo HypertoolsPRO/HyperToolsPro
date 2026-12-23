@@ -253,7 +253,11 @@ internal object IslandDispatcherNotifier {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .build()
 
-            val visibility = if (request.showNotification) {
+            val visibility = if (request.notifId == PET_ISLAND_NOTIFICATION_ID &&
+                request.notificationVisibility == Notification.VISIBILITY_SECRET
+            ) {
+                Notification.VISIBILITY_SECRET
+            } else if (request.showNotification) {
                 Notification.VISIBILITY_PRIVATE
             } else {
                 Notification.VISIBILITY_SECRET

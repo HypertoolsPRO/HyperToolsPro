@@ -2,6 +2,7 @@ package io.github.hypertoolspro.compose.page.settings.extensions
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.XposedPrefsSyncApp
 import io.github.hypertoolspro.compose.component.AppCard
@@ -63,6 +65,11 @@ internal fun PetIslandSettingsPage(
     val mode = rememberStringPreference(prefs, CatDenSettings.DISPLAY_MODE, CatDenSettings.KEEP)
     val expandable = rememberBooleanPreference(
         prefs, CatDenSettings.EXPANDABLE, CatDenSettings.EXPANDABLE_DEFAULT,
+    )
+    val hideOnLockScreen = rememberBooleanPreference(
+        prefs,
+        CatDenSettings.HIDE_ON_LOCKSCREEN,
+        CatDenSettings.HIDE_ON_LOCKSCREEN_DEFAULT,
     )
     val separate = CatDenSettings.displayMode(mode.value) == CatDenSettings.SEPARATE
     val island = prefs.keepIslandSettings()
@@ -124,6 +131,23 @@ internal fun PetIslandSettingsPage(
                             prefs.putBoolean(CatDenSettings.EXPANDABLE, enabled)
                         },
                     )
+                }
+                if (separate && expandable.value) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp)) {
+                        PreferenceSwitch(
+                            title = stringResource(R.string.pet_display_hide_on_lockscreen),
+                            summary = stringResource(R.string.pet_display_hide_on_lockscreen_hint),
+                            icon = null,
+                            checked = hideOnLockScreen.value,
+                            enabled = show.value,
+                            onCheckedChange = { enabled ->
+                                hideOnLockScreen.value = enabled
+                                prefs.putBoolean(CatDenSettings.HIDE_ON_LOCKSCREEN, enabled)
+                                XposedPrefsSyncApp.requestRemoteSync(context)
+                                PetIslandNotification.refresh(context)
+                            },
+                        )
+                    }
                 }
                 val separateEnabled = separate && show.value
                 val fixedWidthEnabled by rememberBooleanPreference(

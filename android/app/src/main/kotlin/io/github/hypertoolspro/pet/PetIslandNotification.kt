@@ -1,6 +1,7 @@
 package io.github.hypertoolspro.pet
 
 import android.app.BroadcastOptions
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -94,6 +95,8 @@ internal object PetIslandNotification {
             return
         }
         val expandable = prefs.getBoolean(CatDenSettings.EXPANDABLE, CatDenSettings.EXPANDABLE_DEFAULT)
+        val hideOnLockScreen = expandable &&
+            prefs.getBoolean(CatDenSettings.HIDE_ON_LOCKSCREEN, CatDenSettings.HIDE_ON_LOCKSCREEN_DEFAULT)
         val quiet = prefs.getBoolean(CatDenSettings.QUIET, CatDenSettings.QUIET_DEFAULT)
         val state = CatDenStore(app, id).read() ?: CatState()
         val displayName = state.nickname ?: model.name
@@ -131,6 +134,11 @@ internal object PetIslandNotification {
                 focusIslandExpandRemoteViews = dark,
                 sourcePackage = app.packageName,
                 sourceChannelId = "pet_den",
+                notificationVisibility = if (hideOnLockScreen) {
+                    Notification.VISIBILITY_SECRET
+                } else {
+                    Notification.VISIBILITY_PRIVATE
+                },
                 notificationOnlyAlertOnce = true,
                 notificationSilent = true,
             ))

@@ -89,7 +89,8 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
 
     private val petNotificationKeys = setOf(
         CatDenSettings.MODEL_ID, CatDenSettings.SHOW_ON_ISLAND, CatDenSettings.DISPLAY_MODE,
-        CatDenSettings.EXPANDABLE, CatDenSettings.QUIET, "pref_locale",
+        CatDenSettings.EXPANDABLE, CatDenSettings.HIDE_ON_LOCKSCREEN,
+        CatDenSettings.QUIET, "pref_locale",
         CatDenSettings.FIXED_WIDTH_ENABLED,
         IslandMaster.PREF_KEY,
     ).mapTo(hashSetOf()) { "${RemotePrefsRouting.KEY_PREFIX}$it" }

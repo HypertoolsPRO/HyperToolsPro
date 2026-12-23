@@ -8,6 +8,10 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 
 <div class="changelog-source" hidden>
 
+# V3.0.6(2026-12-23)
+## 功能
+- 「超级岛 → 更多岛 → 桌宠岛 → 单独岛」的「岛可展开」下新增二级开关「锁屏时不显示」：开启后锁屏时隐藏桌宠单独岛，解锁后恢复显示
+
 # V3.0.5(2026-12-23)
 ## 功能
 - 底部导航加入「桌宠」，将原「岛设置」更名为「超级岛」，并更换为岛形轮廓图标

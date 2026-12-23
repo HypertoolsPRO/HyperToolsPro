@@ -18,6 +18,7 @@ internal object CatDenSettings {
     const val SEPARATE_ISLAND_TRANSPARENCY = "pref_cat_den_separate_island_transparency"
     const val DISPLAY_MODE = "pref_cat_den_display_mode"
     const val EXPANDABLE = "pref_cat_den_expandable"
+    const val HIDE_ON_LOCKSCREEN = "pref_cat_den_hide_on_lockscreen"
     const val FIXED_WIDTH_ENABLED = "pref_cat_den_fixed_width_enabled"
     const val FIXED_WIDTH = "pref_cat_den_fixed_width"
     // One-time migration marker; installation-local and never part of presets/backups.
@@ -33,6 +34,7 @@ internal object CatDenSettings {
     const val SEPARATE_ISLAND_TRANSPARENCY_DEFAULT = 0
     const val SEPARATE_ISLAND_TRANSPARENCY_MAX = 100
     const val EXPANDABLE_DEFAULT = true
+    const val HIDE_ON_LOCKSCREEN_DEFAULT = false
 
     fun displayMode(value: String): String = if (value == SEPARATE) SEPARATE else KEEP
 }
