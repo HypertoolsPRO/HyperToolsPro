@@ -96,6 +96,7 @@ internal class PetModelStore(context: Context) {
         // Adopted models have already been applied and their remote files are retained.
         prefs.putString(CatDenSettings.MODEL_ID, id)
         PetWidgetProvider.requestUpdate(app)
+        PetSceneRuntime.requestRecompute(app)
     }
 
     fun abandon(id: String, prefs: FlutterPrefsRepository) = synchronized(lock) {
@@ -106,6 +107,7 @@ internal class PetModelStore(context: Context) {
         }
         CatDenStore(app, id).abandon()
         PetWidgetProvider.requestUpdate(app)
+        PetSceneRuntime.requestRecompute(app)
     }
 
     fun model(id: String): PetModel? = runCatching {
@@ -290,13 +292,36 @@ internal class PetModelStore(context: Context) {
         }
     }
 
+    /**
+     * Publish a model file for the SystemUI pet overlay. Scene switching can use
+     * any installed model, not only the globally applied one, so each selected
+     * model must have its file available through RemotePreferences.
+     */
+    fun ensurePublished(id: String): Boolean = synchronized(lock) {
+        if (!isPetModelId(id)) return@synchronized false
+        val source = file(id)
+        if (!source.isFile) return@synchronized false
+        val state = app.getSharedPreferences(CatDenSettings.SCENE_STATE_PREFS, Context.MODE_PRIVATE)
+        val key = "published:$id"
+        val revision = source.lastModified()
+        if (state.getLong(key, -1L) == revision) return@synchronized true
+        if (!XposedPrefsSyncApp.isReady()) return@synchronized false
+        return@synchronized try {
+            (app as XposedPrefsSyncApp).publishPetModel(petRemoteFile(id), source.inputStream())
+            state.edit().putLong(key, revision).apply()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     fun apply(id: String, prefs: FlutterPrefsRepository) = synchronized(lock) {
         // Publish the complete file before advertising the ID to the Hook.
         if (prefs.getString(CatDenSettings.MODEL_ID) == id) return@synchronized
-        val remoteName = petRemoteFile(id)
-        file(id).inputStream().use { (app as XposedPrefsSyncApp).publishPetModel(remoteName, it) }
+        check(ensurePublished(id)) { "Could not publish pet model" }
         prefs.putString(CatDenSettings.MODEL_ID, id)
         PetWidgetProvider.requestUpdate(app)
+        PetSceneRuntime.requestRecompute(app)
     }
 
     fun delete(id: String, prefs: FlutterPrefsRepository) = synchronized(lock) {
@@ -307,6 +332,7 @@ internal class PetModelStore(context: Context) {
         app.deleteSharedPreferences(CatDenStore.preferencesName(id))
         (app as XposedPrefsSyncApp).removePetModel(petRemoteFile(id))
         PetWidgetProvider.requestUpdate(app)
+        PetSceneRuntime.requestRecompute(app)
     }
 
     private fun InputStream.readBounded(limit: Int): ByteArray = readNBytes(limit + 1).also { require(it.size <= limit) }

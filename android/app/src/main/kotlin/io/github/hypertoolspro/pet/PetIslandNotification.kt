@@ -75,7 +75,7 @@ internal object PetIslandNotification {
             cancel(app)
             return
         }
-        val id = prefs.getString(CatDenSettings.MODEL_ID)
+        val id = PetSceneRuntime.islandModelId(prefs).orEmpty()
         if (!isSeparateEnabled(prefs, id)) {
             cachedId = ""
             atlas = null
@@ -198,7 +198,7 @@ internal object PetIslandNotification {
     }
 
     private fun isSeparateEnabled(prefs: FlutterPrefsRepository, id: String) =
-        isPetModelId(id) && prefs.getString(CatDenSettings.MODEL_ID) == id &&
+        isPetModelId(id) && PetSceneRuntime.islandModelId(prefs) == id &&
             prefs.getBoolean(CatDenSettings.SHOW_ON_ISLAND, CatDenSettings.SHOW_ON_ISLAND_DEFAULT) &&
             CatDenSettings.displayMode(prefs.getString(CatDenSettings.DISPLAY_MODE)) == CatDenSettings.SEPARATE
 

@@ -66,6 +66,11 @@ internal object CatIslandHook : BaseHook() {
         listOf(
             CatDenSettings.DISPLAY_MODE,
             CatDenSettings.MODEL_ID,
+            CatDenSettings.AUTO_SWITCH_MODEL,
+            CatDenSettings.RANDOM_SWITCH_MODEL,
+            CatDenSettings.SCENE_EFFECTIVE_MODEL,
+            CatDenSettings.SCENE_EFFECTIVE_VISIBLE,
+            CatDenSettings.SCENE_REVISION,
             CatDenSettings.QUIET,
             CatDenSettings.IGNORE_TERRAIN,
             CatDenSettings.REFRESH_RATE,
@@ -257,12 +262,24 @@ internal object CatIslandHook : BaseHook() {
 
         fun refresh(retry: Boolean = false) {
             val view = owner.get() ?: return close()
-            val id = ConfigManager.getString(CatDenSettings.MODEL_ID, "")
+            val globalId = ConfigManager.getString(CatDenSettings.MODEL_ID, "")
+            val id = effectiveIslandModelId(
+                globalModel = globalId,
+                separate = separate,
+                randomMode = ConfigManager.getBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false),
+                autoMode = ConfigManager.getBoolean(CatDenSettings.AUTO_SWITCH_MODEL, false),
+                effectiveVisible = ConfigManager.getBoolean(
+                    CatDenSettings.SCENE_EFFECTIVE_VISIBLE,
+                    CatDenSettings.SCENE_EFFECTIVE_VISIBLE_DEFAULT,
+                ),
+                effectiveModel = ConfigManager.getString(CatDenSettings.SCENE_EFFECTIVE_MODEL, ""),
+            )
             val displayMode = if (separate) CatDenSettings.SEPARATE else CatDenSettings.KEEP
             val enabled = isPetModelId(id) &&
                 ConfigManager.getBoolean(CatDenSettings.SHOW_ON_ISLAND, CatDenSettings.SHOW_ON_ISLAND_DEFAULT) &&
                 CatDenSettings.displayMode(ConfigManager.getString(CatDenSettings.DISPLAY_MODE)) == displayMode
             if (!enabled) {
+                removeCat()
                 stopObserving()
                 clearModel()
                 return

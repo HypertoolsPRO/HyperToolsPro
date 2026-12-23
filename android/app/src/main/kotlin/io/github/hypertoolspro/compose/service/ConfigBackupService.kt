@@ -48,6 +48,9 @@ internal object ConfigBackupService {
     private fun isLocalPetKey(key: String) =
         key == CatDenSettings.ADOPTED ||
             key == CatDenSettings.MODEL_ID ||
+            key == CatDenSettings.SCENE_EFFECTIVE_MODEL ||
+            key == CatDenSettings.SCENE_EFFECTIVE_VISIBLE ||
+            key == CatDenSettings.SCENE_REVISION ||
             key == CatDenSettings.RESTORE_KEEP_MODE_V1
 
     fun exportJson(context: Context): String {

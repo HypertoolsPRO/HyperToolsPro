@@ -12,6 +12,7 @@ import io.github.hypertoolspro.data.RemotePrefsRouting
 import io.github.hypertoolspro.pet.CatDenSettings
 import io.github.hypertoolspro.pet.PetIslandNotification
 import io.github.hypertoolspro.pet.PetModelStore
+import io.github.hypertoolspro.pet.PetSceneRuntime
 import io.github.hypertoolspro.pet.PetWidgetProvider
 import com.dsh.pillmaster.ModuleText
 import io.github.libxposed.service.XposedService
@@ -70,6 +71,13 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
             }
             key in petNotificationKeys -> PetIslandNotification.refresh(this)
         }
+        if (key != null && key in petSceneKeys) {
+            syncExecutor.schedule(
+                { PetSceneRuntime.requestRecompute(this) },
+                100L,
+                TimeUnit.MILLISECONDS,
+            )
+        }
         if (key != null && key in petWidgetKeys) {
             PetWidgetProvider.requestUpdate(this)
         }
@@ -94,6 +102,15 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
         CatDenSettings.QUIET, "pref_locale",
         CatDenSettings.FIXED_WIDTH_ENABLED,
         IslandMaster.PREF_KEY,
+    ).mapTo(hashSetOf()) { "${RemotePrefsRouting.KEY_PREFIX}$it" }
+
+    private val petSceneKeys = setOf(
+        CatDenSettings.MODEL_ID,
+        CatDenSettings.SCENES,
+        CatDenSettings.AUTO_SWITCH_MODEL,
+        CatDenSettings.RANDOM_SWITCH_MODEL,
+        CatDenSettings.DISPLAY_MODE,
+        CatDenSettings.SHOW_ON_ISLAND,
     ).mapTo(hashSetOf()) { "${RemotePrefsRouting.KEY_PREFIX}$it" }
 
     private val petWidgetKeys = setOf(
@@ -135,6 +152,7 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
             // the pet is back in the always-on island. Retry once after the
             // old SystemUI hook has had time to be replaced.
             PetIslandNotification.refresh(this)
+            PetSceneRuntime.requestRecompute(this)
             syncExecutor.schedule(
                 { PetIslandNotification.refresh(this) },
                 3000L,
@@ -164,6 +182,7 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
         Log.d(TAG, "XposedService bound, syncing sharded prefs")
         enqueueSync(null)
         ServiceState.notifyReady()
+        PetSceneRuntime.requestRecompute(this)
     }
 
     override fun onServiceDied(service: XposedService) {

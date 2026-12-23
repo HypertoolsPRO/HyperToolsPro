@@ -61,6 +61,7 @@ import io.github.hypertoolspro.xposed.hook.SystemUI.outline.IslandOuterGlowHook
 import io.github.hypertoolspro.xposed.hook.IslandBurnInDebugHook
 import io.github.hypertoolspro.xposed.hook.IslandTextColorHook
 import io.github.hypertoolspro.pet.CatIslandHook
+import io.github.hypertoolspro.pet.PetSceneForegroundHook
 import io.github.hypertoolspro.xposed.hook.KeepIslandHook
 import io.github.hypertoolspro.xposed.hook.MarqueeHook
 import io.github.hypertoolspro.xposed.hook.SettingsHomeEntryHook
@@ -205,6 +206,7 @@ class HyperToolsModule : XposedModule() {
                 ThreeIslandStyleHook.init(this, param)
                 KeepIslandHook.init(this, param)
                 CatIslandHook.init(this, param)
+                PetSceneForegroundHook.init(this, param)
                 StatusBarScrollToTopHook.init(this, param)
                 WifiTileDisconnectHook.init(this, param)
                 PrivacyDotDisableHook.init(this, param)

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,12 +23,14 @@ import io.github.hypertoolspro.compose.component.IslandSettingsVisibility
 import io.github.hypertoolspro.compose.component.PreferenceDropdown
 import io.github.hypertoolspro.compose.component.PreferenceSlider
 import io.github.hypertoolspro.compose.component.PreferenceSwitch
+import io.github.hypertoolspro.compose.component.SettingsActionWithArrow
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.rememberBooleanPreference
 import io.github.hypertoolspro.compose.data.rememberLongPreference
 import io.github.hypertoolspro.compose.data.rememberStringPreference
 import io.github.hypertoolspro.pet.CatDenSettings
 import io.github.hypertoolspro.pet.PetIslandNotification
+import io.github.hypertoolspro.pet.PetSceneRuntime
 import io.github.hypertoolspro.pet.isPetModelId
 import io.github.hypertoolspro.utils.IslandWidthPreferences
 import io.github.hypertoolspro.utils.IslandWidthTarget
@@ -78,10 +81,16 @@ internal fun PetIslandSettingsPage(
     )
     val separate = CatDenSettings.displayMode(mode.value) == CatDenSettings.SEPARATE
     val island = prefs.keepIslandSettings()
+    var showScenes by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         XposedPrefsSyncApp.requestRemoteSync(context)
         PetIslandNotification.refresh(context)
+    }
+
+    if (showScenes) {
+        PetScenePage(prefs, onBack = { showScenes = false })
+        return
     }
 
     DetailPage(title = stringResource(R.string.pet_island_entry_title), onBack = onBack) {
@@ -104,6 +113,7 @@ internal fun PetIslandSettingsPage(
                         prefs.putBoolean(CatDenSettings.SHOW_ON_ISLAND, enabled)
                         XposedPrefsSyncApp.requestRemoteSync(context)
                         PetIslandNotification.refresh(context)
+                        PetSceneRuntime.requestRecompute(context)
                     },
                 )
                 PreferenceDropdown(
@@ -122,6 +132,7 @@ internal fun PetIslandSettingsPage(
                         prefs.putString(CatDenSettings.DISPLAY_MODE, value)
                         XposedPrefsSyncApp.requestRemoteSync(context)
                         PetIslandNotification.refresh(context)
+                        PetSceneRuntime.requestRecompute(context)
                     },
                 )
                 if (separate) {
@@ -285,6 +296,17 @@ internal fun PetIslandSettingsPage(
                         XposedPrefsSyncApp.requestRemoteSync(context)
                     },
                 )
+            }
+        }
+        if (separate) {
+            item {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    SettingsActionWithArrow(
+                        title = stringResource(R.string.pet_scene_manage),
+                        summary = stringResource(R.string.pet_scene_manage_summary),
+                        onClick = { showScenes = true },
+                    )
+                }
             }
         }
     }

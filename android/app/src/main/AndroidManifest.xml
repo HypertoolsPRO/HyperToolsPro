@@ -118,6 +118,10 @@
                 android:resource="@xml/pet_widget_large_info" />
         </receiver>
         <receiver
+            android:name=".pet.PetSceneReceiver"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE" />
+        <receiver
             android:name=".pet.PetWidgetWeatherReceiver"
             android:exported="true">
             <intent-filter>
