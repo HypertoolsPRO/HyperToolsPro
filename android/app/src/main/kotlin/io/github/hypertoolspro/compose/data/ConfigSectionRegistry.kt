@@ -295,6 +295,7 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
             CatDenSettings.QUIET,
             CatDenSettings.IGNORE_TERRAIN,
             CatDenSettings.REFRESH_RATE,
+            CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY,
             CatDenSettings.DISPLAY_MODE,
             CatDenSettings.EXPANDABLE,
             CatDenSettings.FIXED_WIDTH_ENABLED,

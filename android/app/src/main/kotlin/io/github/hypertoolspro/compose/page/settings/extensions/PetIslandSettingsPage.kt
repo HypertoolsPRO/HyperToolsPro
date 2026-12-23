@@ -48,6 +48,18 @@ internal fun PetIslandSettingsPage(
         prefs, CatDenSettings.REFRESH_RATE, CatDenSettings.REFRESH_RATE_DEFAULT.toLong(),
     )
     var refreshDraft by remember { mutableFloatStateOf(refreshRate.value.toFloat()) }
+    LaunchedEffect(refreshRate.value) { refreshDraft = refreshRate.value.toFloat() }
+    val separateTransparency = rememberLongPreference(
+        prefs,
+        CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY,
+        CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_DEFAULT.toLong(),
+    )
+    var transparencyDraft by remember {
+        mutableFloatStateOf(separateTransparency.value.toFloat())
+    }
+    LaunchedEffect(separateTransparency.value) {
+        transparencyDraft = separateTransparency.value.toFloat()
+    }
     val mode = rememberStringPreference(prefs, CatDenSettings.DISPLAY_MODE, CatDenSettings.KEEP)
     val expandable = rememberBooleanPreference(
         prefs, CatDenSettings.EXPANDABLE, CatDenSettings.EXPANDABLE_DEFAULT,
@@ -135,6 +147,47 @@ internal fun PetIslandSettingsPage(
                             },
                         )
                     }
+                }
+                if (separate) {
+                    PreferenceSlider(
+                        title = stringResource(R.string.cat_den_separate_island_transparency),
+                        summary = stringResource(
+                            R.string.cat_den_separate_island_transparency_hint,
+                        ),
+                        icon = null,
+                        value = transparencyDraft,
+                        valueText = stringResource(
+                            R.string.percent_value,
+                            transparencyDraft.toInt(),
+                        ),
+                        valueRange = 0f..CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_MAX.toFloat(),
+                        steps = CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_MAX - 1,
+                        resetVisible = transparencyDraft.toInt() !=
+                            CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_DEFAULT,
+                        onReset = {
+                            transparencyDraft = 0f
+                            separateTransparency.value = 0L
+                            prefs.remove(CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY)
+                            XposedPrefsSyncApp.requestRemoteSync(context)
+                        },
+                        onValueChange = { transparencyDraft = it },
+                        onValueChangeFinished = {
+                            val value = transparencyDraft.toLong().coerceIn(
+                                0L,
+                                CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_MAX.toLong(),
+                            )
+                            separateTransparency.value = value
+                            if (value == 0L) {
+                                prefs.remove(CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY)
+                            } else {
+                                prefs.putLong(
+                                    CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY,
+                                    value,
+                                )
+                            }
+                            XposedPrefsSyncApp.requestRemoteSync(context)
+                        },
+                    )
                 }
                 PreferenceSwitch(
                     title = stringResource(R.string.cat_den_quiet),

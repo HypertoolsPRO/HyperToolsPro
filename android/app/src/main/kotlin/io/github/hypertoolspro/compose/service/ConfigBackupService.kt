@@ -133,6 +133,9 @@ internal object ConfigBackupService {
                     CatDenSettings.REFRESH_RATE -> (value as? Number)?.toLong()
                         ?.coerceIn(0, CatDenSettings.REFRESH_RATE_MAX.toLong())
                         ?: throw InvalidConfigException()
+                    CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY -> (value as? Number)?.toLong()
+                        ?.coerceIn(0, CatDenSettings.SEPARATE_ISLAND_TRANSPARENCY_MAX.toLong())
+                        ?: throw InvalidConfigException()
                     PREF_UI_GLASS_TRANSPARENCY, PREF_CARD_GLASS_TRANSPARENCY,
                     PREF_NAVIGATION_BAR_GLASS_TRANSPARENCY -> (value as? Number)?.toLong()
                         ?.coerceIn(0, MAX_UI_GLASS_TRANSPARENCY) ?: throw InvalidConfigException()

@@ -1285,6 +1285,8 @@
     <string name="cat_den_ignore_terrain_hint">开启后宠物可能与文本或图标重叠</string>
     <string name="cat_den_refresh_rate">动画刷新率</string>
     <string name="cat_den_refresh_rate_hint">0 跟随屏幕；数值越高越流畅，实际不超过屏幕刷新率</string>
+    <string name="cat_den_separate_island_transparency">单独岛背景透明度</string>
+    <string name="cat_den_separate_island_transparency_hint">0 为默认背景，100 为完全透明；仅单独岛模式生效</string>
     <string name="cat_den_quiet">安静模式</string>
     <string name="cat_den_quiet_hint">宠物在岛上静止休息</string>
     <string name="pet_model_manage">模型管理</string>

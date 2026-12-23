@@ -15,6 +15,7 @@ internal object CatDenSettings {
     const val QUIET = "pref_cat_den_quiet"
     const val IGNORE_TERRAIN = "pref_cat_den_ignore_terrain"
     const val REFRESH_RATE = "pref_cat_den_refresh_rate"
+    const val SEPARATE_ISLAND_TRANSPARENCY = "pref_cat_den_separate_island_transparency"
     const val DISPLAY_MODE = "pref_cat_den_display_mode"
     const val EXPANDABLE = "pref_cat_den_expandable"
     const val FIXED_WIDTH_ENABLED = "pref_cat_den_fixed_width_enabled"
@@ -29,6 +30,8 @@ internal object CatDenSettings {
     const val IGNORE_TERRAIN_DEFAULT = false
     const val REFRESH_RATE_DEFAULT = 0
     const val REFRESH_RATE_MAX = 120
+    const val SEPARATE_ISLAND_TRANSPARENCY_DEFAULT = 0
+    const val SEPARATE_ISLAND_TRANSPARENCY_MAX = 100
     const val EXPANDABLE_DEFAULT = true
 
     fun displayMode(value: String): String = if (value == SEPARATE) SEPARATE else KEEP
