@@ -107,7 +107,6 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
     private val petSceneKeys = setOf(
         CatDenSettings.MODEL_ID,
         CatDenSettings.SCENES,
-        CatDenSettings.AUTO_SWITCH_MODEL,
         CatDenSettings.RANDOM_SWITCH_MODEL,
         CatDenSettings.DISPLAY_MODE,
         CatDenSettings.SHOW_ON_ISLAND,

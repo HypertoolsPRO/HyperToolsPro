@@ -304,7 +304,6 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
             CatDenSettings.SHOW_NOTIFICATION_CENTER,
             CatDenSettings.SCENES,
             CatDenSettings.RANDOM_SWITCH_MODEL,
-            CatDenSettings.AUTO_SWITCH_MODEL,
             CatDenSettings.FIXED_WIDTH_ENABLED,
             CatDenSettings.FIXED_WIDTH,
             CatDenSettings.SHOW_IN_BOTTOM_BAR,

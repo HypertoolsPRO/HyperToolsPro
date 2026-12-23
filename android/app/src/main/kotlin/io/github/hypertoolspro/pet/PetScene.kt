@@ -102,11 +102,11 @@ internal object PetSceneRuntime {
     /** The model the separate pet notification/overlay should use; null means hidden. */
     fun islandModelId(prefs: FlutterPrefsRepository): String? {
         val global = prefs.getString(CatDenSettings.MODEL_ID)
-        val sceneMode = prefs.getBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false) ||
-            prefs.getBoolean(CatDenSettings.AUTO_SWITCH_MODEL, false)
         val separate = CatDenSettings.displayMode(prefs.getString(CatDenSettings.DISPLAY_MODE)) ==
             CatDenSettings.SEPARATE
-        if (!sceneMode || !separate) return global.takeIf(String::isNotBlank)
+        val sceneActive = prefs.getBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false) ||
+            prefs.getString(CatDenSettings.SCENES).isNotBlank()
+        if (!sceneActive || !separate) return global.takeIf(String::isNotBlank)
         if (!prefs.getBoolean(
                 CatDenSettings.SCENE_EFFECTIVE_VISIBLE,
                 CatDenSettings.SCENE_EFFECTIVE_VISIBLE_DEFAULT,
@@ -128,7 +128,6 @@ internal object PetSceneRuntime {
         val activeForeground = newForeground.ifEmpty { previousForeground }
 
         val randomMode = prefs.getBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false)
-        val autoMode = !randomMode && prefs.getBoolean(CatDenSettings.AUTO_SWITCH_MODEL, false)
         val globalModel = prefs.getString(CatDenSettings.MODEL_ID)
         val store = PetModelStore(app)
 
@@ -156,7 +155,9 @@ internal object PetSceneRuntime {
             } else {
                 model = ""
             }
-        } else if (autoMode) {
+        } else {
+            // The single UI switch turns random mode on; when it is off the
+            // app rules below are always active.
             val scenes = PetSceneStore.decode(prefs.getString(CatDenSettings.SCENES))
             val rule = scenes.rule(activeForeground)
             if (!rule.visible) {
@@ -193,12 +194,11 @@ internal object PetSceneRuntime {
 internal fun effectiveIslandModelId(
     globalModel: String,
     separate: Boolean,
-    randomMode: Boolean,
-    autoMode: Boolean,
+    sceneActive: Boolean,
     effectiveVisible: Boolean,
     effectiveModel: String,
 ): String {
-    if (!separate || !(randomMode || autoMode)) return globalModel
+    if (!separate || !sceneActive) return globalModel
     if (!effectiveVisible) return ""
     return effectiveModel.ifBlank { globalModel }
 }

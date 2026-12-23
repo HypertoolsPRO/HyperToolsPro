@@ -22,7 +22,6 @@ internal object CatDenSettings {
     const val SHOW_NOTIFICATION_CENTER = "pref_cat_den_show_notification_center"
     const val SCENES = "pref_cat_den_scenes"
     const val RANDOM_SWITCH_MODEL = "pref_cat_den_random_switch_model"
-    const val AUTO_SWITCH_MODEL = "pref_cat_den_auto_switch_model"
     const val SCENE_EFFECTIVE_MODEL = "pref_cat_den_scene_effective_model"
     const val SCENE_EFFECTIVE_VISIBLE = "pref_cat_den_scene_effective_visible"
     const val SCENE_REVISION = "pref_cat_den_scene_revision"
@@ -43,7 +42,6 @@ internal object CatDenSettings {
     const val EXPANDABLE_DEFAULT = true
     const val HIDE_ON_LOCKSCREEN_DEFAULT = false
     const val SHOW_NOTIFICATION_CENTER_DEFAULT = true
-    const val AUTO_SWITCH_MODEL_DEFAULT = false
     const val RANDOM_SWITCH_MODEL_DEFAULT = false
     const val SCENE_EFFECTIVE_VISIBLE_DEFAULT = true
     const val SCENE_STATE_PREFS = "PetIslandSceneState"

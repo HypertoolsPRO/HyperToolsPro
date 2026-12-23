@@ -42,8 +42,8 @@ internal object PetSceneForegroundHook : BaseHook() {
         listOf(
             CatDenSettings.SHOW_ON_ISLAND,
             CatDenSettings.DISPLAY_MODE,
-            CatDenSettings.AUTO_SWITCH_MODEL,
             CatDenSettings.RANDOM_SWITCH_MODEL,
+            CatDenSettings.SCENES,
         ).forEach { key -> ConfigManager.addChangeListener(key) { onConfigChanged() } }
         runCatching { enabled() }
         if (appContext == null) probeContext()
@@ -86,8 +86,8 @@ internal object PetSceneForegroundHook : BaseHook() {
         if (CatDenSettings.displayMode(ConfigManager.getString(CatDenSettings.DISPLAY_MODE)) !=
             CatDenSettings.SEPARATE
         ) return false
-        return ConfigManager.getBoolean(CatDenSettings.AUTO_SWITCH_MODEL, false) ||
-            ConfigManager.getBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false)
+        return ConfigManager.getBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false) ||
+            ConfigManager.getString(CatDenSettings.SCENES).isNotBlank()
     }
 
     private fun start() {

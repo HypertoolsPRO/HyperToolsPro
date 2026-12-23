@@ -66,11 +66,11 @@ internal object CatIslandHook : BaseHook() {
         listOf(
             CatDenSettings.DISPLAY_MODE,
             CatDenSettings.MODEL_ID,
-            CatDenSettings.AUTO_SWITCH_MODEL,
             CatDenSettings.RANDOM_SWITCH_MODEL,
             CatDenSettings.SCENE_EFFECTIVE_MODEL,
             CatDenSettings.SCENE_EFFECTIVE_VISIBLE,
             CatDenSettings.SCENE_REVISION,
+            CatDenSettings.SCENES,
             CatDenSettings.QUIET,
             CatDenSettings.IGNORE_TERRAIN,
             CatDenSettings.REFRESH_RATE,
@@ -266,8 +266,8 @@ internal object CatIslandHook : BaseHook() {
             val id = effectiveIslandModelId(
                 globalModel = globalId,
                 separate = separate,
-                randomMode = ConfigManager.getBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false),
-                autoMode = ConfigManager.getBoolean(CatDenSettings.AUTO_SWITCH_MODEL, false),
+                sceneActive = ConfigManager.getBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false) ||
+                    ConfigManager.getString(CatDenSettings.SCENES).isNotBlank(),
                 effectiveVisible = ConfigManager.getBoolean(
                     CatDenSettings.SCENE_EFFECTIVE_VISIBLE,
                     CatDenSettings.SCENE_EFFECTIVE_VISIBLE_DEFAULT,

@@ -1,12 +1,15 @@
 package io.github.hypertoolspro.compose.page.settings.extensions
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,10 +22,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.XposedPrefsSyncApp
@@ -31,7 +36,7 @@ import io.github.hypertoolspro.compose.component.DetailPage
 import io.github.hypertoolspro.compose.component.PageDropdownPreference
 import io.github.hypertoolspro.compose.component.PageSearchField
 import io.github.hypertoolspro.compose.component.PageTabRow
-import io.github.hypertoolspro.compose.component.PreferenceSwitch
+import io.github.hypertoolspro.compose.component.appSwitchColors
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.InstalledApp
 import io.github.hypertoolspro.compose.data.InstalledAppsRepository
@@ -45,6 +50,7 @@ import io.github.hypertoolspro.pet.PetSceneRuntime
 import io.github.hypertoolspro.pet.PetSceneStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -63,9 +69,6 @@ internal fun PetScenePage(
     val petStore = remember(context) { PetModelStore(context.applicationContext) }
     val randomMode = rememberBooleanPreference(
         prefs, CatDenSettings.RANDOM_SWITCH_MODEL, CatDenSettings.RANDOM_SWITCH_MODEL_DEFAULT,
-    )
-    val autoMode = rememberBooleanPreference(
-        prefs, CatDenSettings.AUTO_SWITCH_MODEL, CatDenSettings.AUTO_SWITCH_MODEL_DEFAULT,
     )
     val scenesRaw = rememberStringPreference(prefs, CatDenSettings.SCENES, "")
     val scenes = remember(scenesRaw.value) { PetSceneStore.decode(scenesRaw.value) }
@@ -86,14 +89,6 @@ internal fun PetScenePage(
         models = withContext(Dispatchers.IO) {
             petStore.seedBuiltInModels()
             petStore.models()
-        }
-    }
-
-    LaunchedEffect(randomMode.value) {
-        if (randomMode.value && autoMode.value) {
-            autoMode.value = false
-            prefs.putBoolean(CatDenSettings.AUTO_SWITCH_MODEL, false)
-            XposedPrefsSyncApp.requestRemoteSync(context)
         }
     }
 
@@ -134,24 +129,23 @@ internal fun PetScenePage(
         listOf(defaultLabel, hiddenLabel) + models.map { it.name }
     }
 
-    fun setMode(enableRandom: Boolean, checked: Boolean) {
-        if (enableRandom) {
-            randomMode.value = checked
-            prefs.putBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, checked)
-            if (checked) {
-                autoMode.value = false
-                prefs.putBoolean(CatDenSettings.AUTO_SWITCH_MODEL, false)
-            }
-        } else {
-            autoMode.value = checked
-            prefs.putBoolean(CatDenSettings.AUTO_SWITCH_MODEL, checked)
-            if (checked) {
-                randomMode.value = false
-                prefs.putBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false)
-            }
-        }
+    fun setRandomMode(checked: Boolean) {
+        randomMode.value = checked
+        prefs.putBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, checked)
         XposedPrefsSyncApp.requestRemoteSync(context)
-        PetSceneRuntime.requestRecompute(context, forceRandom = enableRandom && checked)
+        PetSceneRuntime.requestRecompute(context, forceRandom = checked)
+    }
+
+    fun resetDefaults() {
+        randomMode.value = false
+        scenesRaw.value = ""
+        prefs.putBoolean(CatDenSettings.RANDOM_SWITCH_MODEL, false)
+        prefs.remove(CatDenSettings.SCENES)
+        // This preference belonged to the removed automatic-switch UI.
+        prefs.remove("pref_cat_den_auto_switch_model")
+        XposedPrefsSyncApp.requestRemoteSync(context)
+        PetSceneRuntime.requestRecompute(context)
+        Toast.makeText(context, context.getString(R.string.pet_scene_reset_done), Toast.LENGTH_SHORT).show()
     }
 
     fun updateScene(app: InstalledApp, option: Int) {
@@ -172,6 +166,32 @@ internal fun PetScenePage(
     DetailPage(
         title = stringResource(R.string.pet_scene_manage),
         onBack = onBack,
+        actions = {
+            Row(
+                modifier = Modifier.padding(end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.pet_scene_random_switch_short),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    style = MiuixTheme.textStyles.body2,
+                )
+                Switch(
+                    colors = appSwitchColors(),
+                    checked = randomMode.value,
+                    onCheckedChange = ::setRandomMode,
+                )
+                Text(
+                    text = stringResource(R.string.pet_scene_reset_default),
+                    color = MiuixTheme.colorScheme.primary,
+                    style = MiuixTheme.textStyles.body2,
+                    modifier = Modifier
+                        .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+                        .clickable(role = Role.Button) { resetDefaults() },
+                )
+            }
+        },
         topBarContent = {
             Column(
                 modifier = Modifier
@@ -196,33 +216,6 @@ internal fun PetScenePage(
             }
         },
     ) {
-        item {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                PreferenceSwitch(
-                    title = stringResource(R.string.pet_scene_random_switch_model),
-                    summary = stringResource(R.string.pet_scene_random_switch_hint),
-                    icon = null,
-                    checked = randomMode.value,
-                    onCheckedChange = { setMode(enableRandom = true, checked = it) },
-                )
-                PreferenceSwitch(
-                    title = stringResource(R.string.pet_scene_auto_switch_model),
-                    summary = stringResource(R.string.pet_scene_auto_switch_hint),
-                    icon = null,
-                    checked = autoMode.value && !randomMode.value,
-                    enabled = !randomMode.value,
-                    onCheckedChange = { setMode(enableRandom = false, checked = it) },
-                )
-            }
-        }
-        item {
-            Text(
-                text = stringResource(R.string.pet_scene_mode_note),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.body2,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
         if (loading) {
             item {
                 Text(
