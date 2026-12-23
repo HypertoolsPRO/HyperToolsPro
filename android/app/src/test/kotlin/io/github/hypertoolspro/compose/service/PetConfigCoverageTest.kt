@@ -13,6 +13,7 @@ class PetConfigCoverageTest {
             CatDenSettings.SHOW_ON_ISLAND,
             CatDenSettings.QUIET,
             CatDenSettings.IGNORE_TERRAIN,
+            CatDenSettings.REFRESH_RATE,
             CatDenSettings.DISPLAY_MODE,
             CatDenSettings.EXPANDABLE,
             CatDenSettings.FIXED_WIDTH_ENABLED,

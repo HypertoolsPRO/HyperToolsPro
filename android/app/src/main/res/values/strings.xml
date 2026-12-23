@@ -1277,6 +1277,8 @@
     <string name="cat_den_enable_island">Enable the always-on island to see your pet in the status bar</string>
     <string name="cat_den_ignore_terrain">Ignore obstacles</string>
     <string name="cat_den_ignore_terrain_hint">When enabled, the pet may overlap text or icons</string>
+    <string name="cat_den_refresh_rate">Animation refresh rate</string>
+    <string name="cat_den_refresh_rate_hint">0 follows the display; higher values are smoother, capped by the display refresh rate</string>
     <string name="cat_den_quiet">Quiet mode</string>
     <string name="cat_den_quiet_hint">Keep your pet still on the island</string>
     <string name="pet_model_manage">Model management</string>

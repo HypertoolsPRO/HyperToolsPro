@@ -68,6 +68,7 @@ internal object CatIslandHook : BaseHook() {
             CatDenSettings.MODEL_ID,
             CatDenSettings.QUIET,
             CatDenSettings.IGNORE_TERRAIN,
+            CatDenSettings.REFRESH_RATE,
         ).forEach { key -> ConfigManager.addChangeListener(key, ::onConfigChanged) }
         install(module, param.defaultClassLoader)
         HookUtils.hookDynamicClassLoaders(module, ClassLoader.getSystemClassLoader()) { install(module, it) }
@@ -242,6 +243,7 @@ internal object CatIslandHook : BaseHook() {
         private var lastTarget = WeakReference<View>(null)
         private var quiet = false
         private var ignoreTerrain = false
+        private var refreshRateFps = CatDenSettings.REFRESH_RATE_DEFAULT
         private val enteredAt = SystemClock.uptimeMillis()
         private val roaming = IslandPetRoam()
         private var downAt = 0L
@@ -272,6 +274,10 @@ internal object CatIslandHook : BaseHook() {
                 CatDenSettings.IGNORE_TERRAIN,
                 CatDenSettings.IGNORE_TERRAIN_DEFAULT,
             )
+            refreshRateFps = ConfigManager.getInt(
+                CatDenSettings.REFRESH_RATE,
+                CatDenSettings.REFRESH_RATE_DEFAULT,
+            ).coerceIn(0, CatDenSettings.REFRESH_RATE_MAX)
             dirty = true
             observe(view)
             view.postInvalidateOnAnimation()
@@ -359,7 +365,7 @@ internal object CatIslandHook : BaseHook() {
                 cat = it
                 target.overlay.add(it)
             }
-            drawable.update(lane, quiet)
+            drawable.update(lane, quiet, refreshRateFps)
         }
 
         private fun removeCat() {
@@ -615,6 +621,8 @@ private class IslandCat(
     private val visibleSprite = RectF()
     private var lane: CatLane? = null
     private var quiet = false
+    private var refreshRateFps = CatDenSettings.REFRESH_RATE_DEFAULT
+    private var nextFrameAt = 0L
     private var reactedAt = 0L
     private val sleepMotion = atlas.available(PetMotion.Sleep)
     private val hopMotion = atlas.available(PetMotion.Jump, PetMotion.Wave)
@@ -636,11 +644,13 @@ private class IslandCat(
         invalidateSelf()
     }
 
-    fun update(newLane: CatLane, quietMode: Boolean) {
-        if (lane == newLane && quiet == quietMode) return
+    fun update(newLane: CatLane, quietMode: Boolean, frameRateFps: Int) {
+        if (lane == newLane && quiet == quietMode && refreshRateFps == frameRateFps) return
         lane = newLane
         if (quiet != quietMode) roaming?.reset(SystemClock.uptimeMillis())
         quiet = quietMode
+        if (refreshRateFps != frameRateFps) nextFrameAt = 0L
+        refreshRateFps = frameRateFps
         setBounds(
             minOf(newLane.left, newLane.shelter?.left ?: newLane.left, newLane.otherLane?.left ?: newLane.left),
             newLane.bottom - newLane.height - newLane.hopRoom,
@@ -784,9 +794,28 @@ private class IslandCat(
 
     override fun run() {
         val target = host.get() ?: return
-        if (target.canDrawPet() && target.display?.state == Display.STATE_ON) {
-            invalidateSelf()
+        if (!target.canDrawPet() || target.display?.state != Display.STATE_ON) return
+        val now = SystemClock.uptimeMillis()
+        val interval = refreshIntervalMillis(target)
+        if (interval > 0L) {
+            if (nextFrameAt == 0L) {
+                nextFrameAt = now + interval
+            } else if (now < nextFrameAt) {
+                target.postOnAnimation(this)
+                return
+            } else {
+                val steps = (now - nextFrameAt) / interval + 1L
+                nextFrameAt += steps * interval
+            }
         }
+        invalidateSelf()
+    }
+
+    private fun refreshIntervalMillis(target: View): Long {
+        if (refreshRateFps <= 0) return 0L
+        val displayRate = target.display?.refreshRate?.takeIf { it > 0f } ?: 60f
+        val effective = minOf(refreshRateFps.toFloat(), displayRate)
+        return (1_000f / effective).toLong().coerceAtLeast(1L)
     }
 
     fun stop() {

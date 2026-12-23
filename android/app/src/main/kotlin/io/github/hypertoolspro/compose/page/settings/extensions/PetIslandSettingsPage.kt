@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -15,6 +18,7 @@ import io.github.hypertoolspro.compose.component.DetailPage
 import io.github.hypertoolspro.compose.component.FixedIslandWidthPreference
 import io.github.hypertoolspro.compose.component.IslandSettingsVisibility
 import io.github.hypertoolspro.compose.component.PreferenceDropdown
+import io.github.hypertoolspro.compose.component.PreferenceSlider
 import io.github.hypertoolspro.compose.component.PreferenceSwitch
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.rememberBooleanPreference
@@ -40,6 +44,10 @@ internal fun PetIslandSettingsPage(
     val ignoreTerrain = rememberBooleanPreference(
         prefs, CatDenSettings.IGNORE_TERRAIN, CatDenSettings.IGNORE_TERRAIN_DEFAULT,
     )
+    val refreshRate = rememberLongPreference(
+        prefs, CatDenSettings.REFRESH_RATE, CatDenSettings.REFRESH_RATE_DEFAULT.toLong(),
+    )
+    var refreshDraft by remember { mutableFloatStateOf(refreshRate.value.toFloat()) }
     val mode = rememberStringPreference(prefs, CatDenSettings.DISPLAY_MODE, CatDenSettings.KEEP)
     val expandable = rememberBooleanPreference(
         prefs, CatDenSettings.EXPANDABLE, CatDenSettings.EXPANDABLE_DEFAULT,
@@ -148,6 +156,37 @@ internal fun PetIslandSettingsPage(
                     onCheckedChange = { enabled ->
                         ignoreTerrain.value = enabled
                         prefs.putBoolean(CatDenSettings.IGNORE_TERRAIN, enabled)
+                        XposedPrefsSyncApp.requestRemoteSync(context)
+                    },
+                )
+                PreferenceSlider(
+                    title = stringResource(R.string.cat_den_refresh_rate),
+                    summary = stringResource(R.string.cat_den_refresh_rate_hint),
+                    icon = null,
+                    value = refreshDraft,
+                    valueText = if (refreshDraft.toInt() == 0) {
+                        stringResource(R.string.follow_system)
+                    } else {
+                        stringResource(R.string.fps_value, refreshDraft.toInt())
+                    },
+                    valueRange = 0f..CatDenSettings.REFRESH_RATE_MAX.toFloat(),
+                    steps = CatDenSettings.REFRESH_RATE_MAX - 1,
+                    resetVisible = refreshDraft.toInt() != CatDenSettings.REFRESH_RATE_DEFAULT,
+                    onReset = {
+                        refreshDraft = CatDenSettings.REFRESH_RATE_DEFAULT.toFloat()
+                        refreshRate.value = CatDenSettings.REFRESH_RATE_DEFAULT.toLong()
+                        prefs.remove(CatDenSettings.REFRESH_RATE)
+                        XposedPrefsSyncApp.requestRemoteSync(context)
+                    },
+                    onValueChange = { refreshDraft = it },
+                    onValueChangeFinished = {
+                        val value = refreshDraft.toLong().coerceIn(
+                            0L, CatDenSettings.REFRESH_RATE_MAX.toLong(),
+                        )
+                        refreshRate.value = value
+                        if (value == 0L) prefs.remove(CatDenSettings.REFRESH_RATE) else {
+                            prefs.putLong(CatDenSettings.REFRESH_RATE, value)
+                        }
                         XposedPrefsSyncApp.requestRemoteSync(context)
                     },
                 )

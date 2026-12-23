@@ -130,6 +130,9 @@ internal object ConfigBackupService {
                     CatDenSettings.DISPLAY_MODE -> CatDenSettings.displayMode(value as? String ?: throw InvalidConfigException())
                     CatDenSettings.FIXED_WIDTH -> (value as? Number)?.toLong()
                         ?.let { IslandWidthPreferences.clamp(it).toLong() } ?: throw InvalidConfigException()
+                    CatDenSettings.REFRESH_RATE -> (value as? Number)?.toLong()
+                        ?.coerceIn(0, CatDenSettings.REFRESH_RATE_MAX.toLong())
+                        ?: throw InvalidConfigException()
                     PREF_UI_GLASS_TRANSPARENCY, PREF_CARD_GLASS_TRANSPARENCY,
                     PREF_NAVIGATION_BAR_GLASS_TRANSPARENCY -> (value as? Number)?.toLong()
                         ?.coerceIn(0, MAX_UI_GLASS_TRANSPARENCY) ?: throw InvalidConfigException()
