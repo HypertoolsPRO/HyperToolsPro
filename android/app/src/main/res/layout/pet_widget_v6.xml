@@ -506,15 +506,8 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginEnd="4dp">
-
-            <ImageView
-                android:id="@+id/pet_widget_weather_bg"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="@null"
-                android:scaleType="fitXY"
-                android:src="@drawable/pet_widget_dashboard_card" />
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/pet_widget_dashboard_card">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -585,15 +578,8 @@
             android:id="@+id/pet_widget_calendar_card"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1">
-
-            <ImageView
-                android:id="@+id/pet_widget_calendar_bg"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="@null"
-                android:scaleType="fitXY"
-                android:src="@drawable/pet_widget_dashboard_card" />
+            android:layout_weight="1"
+            android:background="@drawable/pet_widget_dashboard_card">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -1033,21 +1019,12 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginEnd="4dp"
-                android:layout_weight="1">
-                <ImageView
-                    android:id="@+id/pet_widget_feed_bg"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@null"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/pet_widget_action_button" />
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+        <TextView
+    android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/pet_widget_action_button"
                         android:shadowColor="#66000000"
                         android:shadowDx="0"
                         android:shadowDy="1"
@@ -1067,23 +1044,13 @@
             android:text="@string/cat_den_feed"
             android:textColor="#D9E2EC"
             android:textSize="13sp" />
-            </FrameLayout>
 
-        <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginEnd="4dp"
-                android:layout_weight="1">
-                <ImageView
-                    android:id="@+id/pet_widget_play_bg"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@null"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/pet_widget_action_button" />
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+        <TextView
+    android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/pet_widget_action_button"
                         android:shadowColor="#66000000"
                         android:shadowDx="0"
                         android:shadowDy="1"
@@ -1103,22 +1070,12 @@
             android:text="@string/cat_den_play"
             android:textColor="#D9E2EC"
             android:textSize="13sp" />
-            </FrameLayout>
 
-        <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1">
-                <ImageView
-                    android:id="@+id/pet_widget_rest_bg"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@null"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/pet_widget_action_button" />
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+        <TextView
+    android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/pet_widget_action_button"
                         android:shadowColor="#66000000"
                         android:shadowDx="0"
                         android:shadowDy="1"
@@ -1138,6 +1095,5 @@
             android:text="@string/pet_care_rest"
             android:textColor="#D9E2EC"
             android:textSize="13sp" />
-            </FrameLayout>
     </LinearLayout>
 </LinearLayout>

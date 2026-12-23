@@ -103,7 +103,7 @@ class PetWidgetProvider : AppWidgetProvider() {
         private const val TAG = "PetWidget"
         private const val ACTION_REFRESH = "io.github.hypertoolspro.pet.action.WIDGET_REFRESH"
         private const val KEY_WIDGET_VERSION = "widget_version"
-        private const val WIDGET_LAYOUT_REVISION = 6L
+        private const val WIDGET_LAYOUT_REVISION = 7L
         private const val ACTION_CARE_FEED = "io.github.hypertoolspro.pet.action.WIDGET_CARE_FEED"
         private const val ACTION_CARE_PLAY = "io.github.hypertoolspro.pet.action.WIDGET_CARE_PLAY"
         private const val ACTION_CARE_REST = "io.github.hypertoolspro.pet.action.WIDGET_CARE_REST"
@@ -276,7 +276,7 @@ class PetWidgetProvider : AppWidgetProvider() {
 
         private fun buildViews(context: Context, glass: Boolean, blurLevel: Int): RemoteViews {
             val app = context.applicationContext
-            val views = RemoteViews(app.packageName, R.layout.pet_widget_v5)
+            val views = RemoteViews(app.packageName, R.layout.pet_widget_v6)
             val prefs = FlutterPrefsRepository(app)
             val id = prefs.getString(CatDenSettings.MODEL_ID)
             val state = if (isPetModelId(id)) CatDenStore(app, id).read() else null
@@ -410,22 +410,17 @@ class PetWidgetProvider : AppWidgetProvider() {
                 else -> PET_WIDGET_GLASS_BUTTON_DARK[level]
             }
             // The outer pet panel stays transparent; only the inner cards carry the glass effect.
-            // Card backgrounds use ImageViews because MIUI hosts reliably apply image resources.
+            // Use native rounded backgrounds so card/button corner radii render cleanly.
             views.setInt(R.id.pet_widget_root, "setBackgroundResource", android.R.color.transparent)
-            views.setImageViewResource(R.id.pet_widget_weather_bg, card)
-            views.setImageViewResource(R.id.pet_widget_calendar_bg, card)
+            views.setInt(R.id.pet_widget_weather_card, "setBackgroundResource", card)
+            views.setInt(R.id.pet_widget_calendar_card, "setBackgroundResource", card)
             val actionIds = intArrayOf(
                 R.id.pet_widget_feed,
                 R.id.pet_widget_play,
                 R.id.pet_widget_rest,
             )
-            val actionBackgroundIds = intArrayOf(
-                R.id.pet_widget_feed_bg,
-                R.id.pet_widget_play_bg,
-                R.id.pet_widget_rest_bg,
-            )
-            for (backgroundId in actionBackgroundIds) {
-                views.setImageViewResource(backgroundId, button)
+            for (actionId in actionIds) {
+                views.setInt(actionId, "setBackgroundResource", button)
             }
 
             val name = if (light) 0xFF14202E.toInt() else 0xFFDEE4EC.toInt()
