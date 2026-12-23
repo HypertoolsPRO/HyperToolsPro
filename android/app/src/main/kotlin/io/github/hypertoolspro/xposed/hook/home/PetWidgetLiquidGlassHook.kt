@@ -55,7 +55,10 @@ import kotlin.math.sin
 object PetWidgetLiquidGlassHook {
     private const val TAG = "HyperTools[PetGlass]"
     private const val TARGET_PACKAGE = "io.github.hypertoolspro"
-    private const val TARGET_PROVIDER = "io.github.hypertoolspro.pet.PetWidgetProvider"
+    private val TARGET_PROVIDERS = setOf(
+        "io.github.hypertoolspro.pet.PetWidgetProvider",
+        "io.github.hypertoolspro.pet.PetWidgetLargeProvider",
+    )
     private const val KEY_MATERIAL_BIG = "pref_island_material_big_config"
     private const val KEY_MATERIAL_SMALL = "pref_island_material_small_config"
     private const val KEY_MATERIAL_SMALL_FOLLOW = "pref_island_material_small_follow_big"
@@ -66,6 +69,7 @@ object PetWidgetLiquidGlassHook {
     private val cardIds = intArrayOf(
         R.id.pet_widget_weather_card,
         R.id.pet_widget_calendar_card,
+        R.id.pet_widget_large_card,
     )
     private val buttonIds = intArrayOf(
         R.id.pet_widget_feed,
@@ -107,7 +111,7 @@ object PetWidgetLiquidGlassHook {
 
     private fun isPetWidget(host: AppWidgetHostView): Boolean {
         val provider = runCatching { host.appWidgetInfo.provider }.getOrNull() ?: return false
-        return provider.packageName == TARGET_PACKAGE && provider.className == TARGET_PROVIDER
+        return provider.packageName == TARGET_PACKAGE && provider.className in TARGET_PROVIDERS
     }
 
     private fun decorate(host: AppWidgetHostView) {
@@ -186,12 +190,14 @@ object PetWidgetLiquidGlassHook {
         val refresh = Runnable {
             val appContext = context?.get() ?: return@Runnable
             runCatching {
-                val intent = android.content.Intent(
-                    "io.github.hypertoolspro.pet.action.WIDGET_REFRESH",
-                ).setComponent(
-                    android.content.ComponentName(TARGET_PACKAGE, TARGET_PROVIDER),
-                )
-                appContext.sendBroadcast(intent)
+                for (provider in TARGET_PROVIDERS) {
+                    val intent = android.content.Intent(
+                        "io.github.hypertoolspro.pet.action.WIDGET_REFRESH",
+                    ).setComponent(
+                        android.content.ComponentName(TARGET_PACKAGE, provider),
+                    )
+                    appContext.sendBroadcast(intent)
+                }
             }.onFailure { Log.w(TAG, "unable to refresh pet widget", it) }
         }
         for (key in listOf(

@@ -101,7 +101,7 @@ class PetWidgetProvider : AppWidgetProvider() {
         private const val TAG = "PetWidget"
         private const val ACTION_REFRESH = "io.github.hypertoolspro.pet.action.WIDGET_REFRESH"
         private const val KEY_WIDGET_VERSION = "widget_version"
-        private const val WIDGET_LAYOUT_REVISION = 13L
+        private const val WIDGET_LAYOUT_REVISION = 14L
         private const val ACTION_CARE_FEED = "io.github.hypertoolspro.pet.action.WIDGET_CARE_FEED"
         private const val ACTION_CARE_PLAY = "io.github.hypertoolspro.pet.action.WIDGET_CARE_PLAY"
         private const val ACTION_CARE_REST = "io.github.hypertoolspro.pet.action.WIDGET_CARE_REST"
@@ -213,9 +213,18 @@ class PetWidgetProvider : AppWidgetProvider() {
         fun requestUpdate(context: Context) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app)
-            if (manager.getAppWidgetIds(ComponentName(app, PetWidgetProvider::class.java)).isEmpty()) return
-            val intent = Intent(app, PetWidgetProvider::class.java).setAction(ACTION_REFRESH)
-            app.sendBroadcast(intent)
+            val targets = listOf(
+                PetWidgetProvider::class.java,
+                PetWidgetLargeProvider::class.java,
+            )
+            var requested = false
+            for (provider in targets) {
+                val component = ComponentName(app, provider)
+                if (manager.getAppWidgetIds(component).isEmpty()) continue
+                app.sendBroadcast(Intent(app, provider).setAction(ACTION_REFRESH))
+                requested = true
+            }
+            if (!requested) return
         }
 
         /**
@@ -223,10 +232,16 @@ class PetWidgetProvider : AppWidgetProvider() {
          * example the negative-screen assistant after it marks a widget host).
          */
         fun requestUpdateFromAnotherProcess(context: Context) {
-            val intent = Intent(ACTION_REFRESH).setComponent(
-                ComponentName("io.github.hypertoolspro", PetWidgetProvider::class.java.name),
-            )
-            context.sendBroadcast(intent)
+            for (provider in listOf(
+                PetWidgetProvider::class.java.name,
+                PetWidgetLargeProvider::class.java.name,
+            )) {
+                context.sendBroadcast(
+                    Intent(ACTION_REFRESH).setComponent(
+                        ComponentName("io.github.hypertoolspro", provider),
+                    ),
+                )
+            }
         }
 
         /**

@@ -101,6 +101,23 @@
                 android:resource="@xml/pet_widget_info" />
         </receiver>
         <receiver
+            android:name=".pet.PetWidgetLargeProvider"
+            android:exported="true"
+            android:label="@string/pet_widget_large_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.WALLPAPER_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/pet_widget_large_info" />
+        </receiver>
+        <receiver
             android:name=".pet.PetWidgetWeatherReceiver"
             android:exported="true">
             <intent-filter>

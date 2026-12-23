@@ -1,0 +1,662 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/pet_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:orientation="vertical"
+    android:padding="1dp">
+
+    <LinearLayout
+        android:id="@+id/pet_widget_large_card"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="4dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="3dp"
+        android:background="@drawable/pet_widget_dashboard_card">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/pet_widget_image_container"
+                android:layout_width="94dp"
+                android:layout_height="match_parent">
+
+                <ImageView
+                    android:id="@+id/pet_widget_image"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/cat_den_title"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_pet_widget_placeholder" />
+
+                <ViewFlipper
+                    android:id="@+id/pet_widget_flipper"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:autoStart="true"
+                    android:animateFirstView="false"
+                    android:flipInterval="100"
+                    android:visibility="gone">
+                <ImageView
+                    android:id="@+id/pet_widget_frame_0"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_1"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_2"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_3"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_4"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_5"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_6"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_7"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_8"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_9"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_10"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_11"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_12"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_13"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_14"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_15"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_16"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_17"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_18"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_19"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_20"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_21"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_22"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_23"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_24"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_25"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_26"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_27"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_28"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_29"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_30"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_31"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_32"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_33"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_34"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_35"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_36"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_37"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_38"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_39"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_40"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_41"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_42"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_43"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_44"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_45"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_46"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_47"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_48"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_49"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_50"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_51"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_52"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_53"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_54"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                <ImageView
+                    android:id="@+id/pet_widget_frame_55"
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" />
+                </ViewFlipper>
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/pet_widget_large_date"
+                    android:layout_width="match_parent"
+                    android:layout_height="14dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#66000000"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="3"
+                    android:text="@string/pet_widget_large_date_placeholder"
+                    android:textColor="#E8F0F8"
+                    android:textSize="10.5sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="56dp"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <TextClock
+                            android:id="@+id/pet_widget_large_hour"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:fontFamily="sans-serif-light"
+                            android:format12Hour="hh"
+                            android:format24Hour="HH"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:shadowColor="#66000000"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="3"
+                            android:textColor="#FFFFFF"
+                            android:textSize="25sp" />
+
+                        <TextClock
+                            android:id="@+id/pet_widget_large_minute"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:fontFamily="sans-serif-light"
+                            android:format12Hour="mm"
+                            android:format24Hour="mm"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:shadowColor="#66000000"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="3"
+                            android:textColor="#FFFFFF"
+                            android:textSize="25sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:gravity="center_vertical"
+                        android:orientation="vertical"
+                        android:paddingStart="2dp">
+
+                        <TextView
+                            android:id="@+id/pet_widget_name"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:shadowColor="#66000000"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="3"
+                            android:text="@string/cat_den_title"
+                            android:textColor="#F3F8FF"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/pet_widget_stats"
+                            android:layout_width="match_parent"
+                            android:layout_height="28dp"
+                            android:autoSizeMaxTextSize="9.5sp"
+                            android:autoSizeMinTextSize="7sp"
+                            android:autoSizeStepGranularity="0.5sp"
+                            android:autoSizeTextType="uniform"
+                            android:ellipsize="end"
+                            android:includeFontPadding="false"
+                            android:lineSpacingExtra="0dp"
+                            android:maxLines="2"
+                            android:shadowColor="#59000000"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="3"
+                            android:textColor="#D3DDEA"
+                            android:textSize="9sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pet_widget_actions"
+            android:layout_width="match_parent"
+            android:layout_height="27dp"
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/pet_widget_feed"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="12.5sp"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:background="@drawable/pet_widget_action_button"
+                android:drawableStart="@drawable/ic_pet_widget_feed"
+                android:drawablePadding="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:maxLines="1"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2"
+                android:text="@string/cat_den_feed"
+                android:textColor="#EFF5FA"
+                android:textSize="12.5sp"
+                tools:ignore="UseCompatTextViewDrawableXml" />
+
+            <TextView
+                android:id="@+id/pet_widget_play"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="12.5sp"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:background="@drawable/pet_widget_action_button"
+                android:drawableStart="@drawable/ic_pet_widget_play"
+                android:drawablePadding="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:maxLines="1"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2"
+                android:text="@string/cat_den_play"
+                android:textColor="#EFF5FA"
+                android:textSize="12.5sp"
+                tools:ignore="UseCompatTextViewDrawableXml" />
+
+            <TextView
+                android:id="@+id/pet_widget_rest"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="12.5sp"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:background="@drawable/pet_widget_action_button"
+                android:drawableStart="@drawable/ic_pet_widget_rest"
+                android:drawablePadding="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:maxLines="1"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2"
+                android:text="@string/pet_care_rest"
+                android:textColor="#EFF5FA"
+                android:textSize="12.5sp"
+                tools:ignore="UseCompatTextViewDrawableXml" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/pet_widget_glass_state"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+</LinearLayout>

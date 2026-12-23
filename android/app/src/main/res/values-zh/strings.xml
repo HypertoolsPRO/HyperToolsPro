@@ -1280,13 +1280,18 @@
     <string name="pet_den_mini_status">饱腹 %1$d%% · 心情 %2$d%%\n体力 %3$d%% · 亲密 %4$d%%</string>
     <string name="pet_widget_description">在桌面或负一屏查看桌宠状态，并可直接喂食、陪玩、休息</string>
     <string name="pet_widget_home_switch">开启桌面桌宠</string>
-    <string name="pet_widget_home_switch_hint">开启后自动添加到桌面；空间不足时会新建一页</string>
+    <string name="pet_widget_home_switch_hint">开启后自动添加到桌面；空间不足时会新建一页；也可在桌面小部件中选择「桌宠 · 大尺寸」</string>
     <string name="pet_widget_assistant_switch">开启负一屏桌宠</string>
     <string name="pet_widget_assistant_switch_hint">开启后进入负一屏时自动添加</string>
     <string name="pet_widget_home_failed">无法添加到桌面，请检查桌面快捷方式权限</string>
     <string name="pet_widget_activity_switch">开启桌宠活动</string>
     <string name="pet_widget_activity_switch_hint">关闭后桌面和负一屏的桌宠保持静止</string>
     <string name="pet_widget_empty">还没有领养桌宠</string>
+    <string name="pet_widget_large_label">桌宠 · 大尺寸</string>
+    <string name="pet_widget_large_description">4×2 大尺寸桌宠组件：大尺寸宠物、日期时间、状态和喂食/陪玩/休息按钮</string>
+    <string name="pet_widget_large_status">饱腹 %1$d%%  心情 %2$d%%
+体力 %3$d%%  亲密 %4$d%%</string>
+    <string name="pet_widget_large_date_placeholder">12月24日周四</string>
     <string name="cat_den_show">在岛上显示宠物</string>
     <string name="cat_den_show_hint">岛上有空位时，宠物会出来活动</string>
     <string name="cat_den_enable_island">开启常驻岛后，宠物才能在状态栏出现</string>

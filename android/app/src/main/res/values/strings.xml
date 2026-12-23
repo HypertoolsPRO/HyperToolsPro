@@ -1274,13 +1274,18 @@
     <string name="pet_den_mini_status">Fullness %1$d%% · Mood %2$d%%\nEnergy %3$d%% · Bond %4$d%%</string>
     <string name="pet_widget_description">View pet status and feed, play, or rest from the home screen or negative screen</string>
     <string name="pet_widget_home_switch">Enable desktop pet</string>
-    <string name="pet_widget_home_switch_hint">Automatically add it to the home screen. If there is no space, a new page is created.</string>
+    <string name="pet_widget_home_switch_hint">Automatically add it to the home screen. If there is no space, a new page is created. You can also choose “Pet · Large” in the home-screen widget picker.</string>
     <string name="pet_widget_assistant_switch">Enable negative-screen pet</string>
     <string name="pet_widget_assistant_switch_hint">Automatically add it when the negative screen is opened.</string>
     <string name="pet_widget_home_failed">Could not add to the home screen. Check the home screen shortcut permission.</string>
     <string name="pet_widget_activity_switch">Enable pet activity</string>
     <string name="pet_widget_activity_switch_hint">When off, the pet stays still on the home screen and the negative screen.</string>
     <string name="pet_widget_empty">No pet adopted yet</string>
+    <string name="pet_widget_large_label">Pet · Large</string>
+    <string name="pet_widget_large_description">4x2 pet widget with a large pet, date and clock, status, and feed/play/rest buttons</string>
+    <string name="pet_widget_large_status">Fullness %1$d%%  Mood %2$d%%
+Energy %3$d%%  Bond %4$d%%</string>
+    <string name="pet_widget_large_date_placeholder">Dec 24 Thu</string>
     <string name="cat_den_show">Show pet on the island</string>
     <string name="cat_den_show_hint">Your pet comes out when the island has room</string>
     <string name="cat_den_enable_island">Enable the always-on island to see your pet in the status bar</string>
