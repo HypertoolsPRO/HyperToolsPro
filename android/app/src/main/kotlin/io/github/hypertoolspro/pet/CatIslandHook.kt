@@ -770,9 +770,15 @@ private class IslandCat(
         if (elapsed < FADE_TIME) {
             target.postDelayed(this, 32)
         } else if (!quiet) {
-            val positionDelay = if (roam.moving) 34L else Long.MAX_VALUE
-            val delay = minOf(frameDelay ?: Long.MAX_VALUE, positionDelay, roam.remaining).coerceAtLeast(16L)
-            target.postDelayed(this, delay)
+            if (roam.moving) {
+                // Walking/hiding must interpolate on every display frame, not
+                // at a fixed 34 ms cap. Sprite frames still follow their own
+                // durations; only the position update needs the higher rate.
+                target.postOnAnimation(this)
+            } else {
+                val delay = minOf(frameDelay ?: Long.MAX_VALUE, roam.remaining).coerceAtLeast(16L)
+                target.postDelayed(this, delay)
+            }
         }
     }
 
