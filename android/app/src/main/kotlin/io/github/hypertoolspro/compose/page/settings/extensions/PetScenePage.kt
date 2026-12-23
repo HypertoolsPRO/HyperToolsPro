@@ -5,11 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,21 +20,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.XposedPrefsSyncApp
+import io.github.hypertoolspro.compose.component.AppBottomSheet
 import io.github.hypertoolspro.compose.component.AppCard
 import io.github.hypertoolspro.compose.component.DetailPage
 import io.github.hypertoolspro.compose.component.PageDropdownPreference
 import io.github.hypertoolspro.compose.component.PageSearchField
 import io.github.hypertoolspro.compose.component.PageTabRow
-import io.github.hypertoolspro.compose.component.appSwitchColors
+import io.github.hypertoolspro.compose.component.PageTopBarIconButton
+import io.github.hypertoolspro.compose.component.PreferenceSwitch
+import io.github.hypertoolspro.compose.component.SettingsAction
+import io.github.hypertoolspro.compose.component.imageVector
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.InstalledApp
 import io.github.hypertoolspro.compose.data.InstalledAppsRepository
@@ -50,8 +50,10 @@ import io.github.hypertoolspro.pet.PetSceneRuntime
 import io.github.hypertoolspro.pet.PetSceneStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -80,6 +82,7 @@ internal fun PetScenePage(
     var loading by remember { mutableStateOf(true) }
     var loadRevision by remember { mutableIntStateOf(0) }
     var permissionRequested by remember { mutableStateOf(false) }
+    var showModelOptions by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -167,28 +170,10 @@ internal fun PetScenePage(
         title = stringResource(R.string.pet_scene_manage),
         onBack = onBack,
         actions = {
-            Row(
-                modifier = Modifier.padding(end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.pet_scene_random_switch_short),
-                    color = MiuixTheme.colorScheme.onSurface,
-                    style = MiuixTheme.textStyles.body2,
-                )
-                Switch(
-                    colors = appSwitchColors(),
-                    checked = randomMode.value,
-                    onCheckedChange = ::setRandomMode,
-                )
-                Text(
-                    text = stringResource(R.string.pet_scene_reset_default),
-                    color = MiuixTheme.colorScheme.primary,
-                    style = MiuixTheme.textStyles.body2,
-                    modifier = Modifier
-                        .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
-                        .clickable(role = Role.Button) { resetDefaults() },
+            PageTopBarIconButton(onClick = { showModelOptions = true }) {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.Tune.imageVector,
+                    contentDescription = stringResource(R.string.pet_scene_options),
                 )
             }
         },
@@ -254,6 +239,38 @@ internal fun PetScenePage(
                         onSelectedIndexChange = { updateScene(app, it) },
                     )
                 }
+            }
+        }
+    }
+
+    AppBottomSheet(
+        show = showModelOptions,
+        title = stringResource(R.string.pet_scene_options),
+        onDismissRequest = { showModelOptions = false },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                PreferenceSwitch(
+                    title = stringResource(R.string.pet_scene_random_switch_short),
+                    summary = stringResource(R.string.pet_scene_random_switch_summary),
+                    icon = null,
+                    checked = randomMode.value,
+                    onCheckedChange = ::setRandomMode,
+                )
+            }
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                SettingsAction(
+                    title = stringResource(R.string.pet_scene_reset_default),
+                    summary = stringResource(R.string.pet_scene_reset_default_summary),
+                    icon = null,
+                    onClick = {
+                        resetDefaults()
+                        showModelOptions = false
+                    },
+                )
             }
         }
     }

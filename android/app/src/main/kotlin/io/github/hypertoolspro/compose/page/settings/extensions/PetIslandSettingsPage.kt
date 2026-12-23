@@ -1,5 +1,14 @@
 package io.github.hypertoolspro.compose.page.settings.extensions
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,10 +34,53 @@ import io.github.hypertoolspro.pet.PetIslandNotification
 import io.github.hypertoolspro.pet.PetSceneRuntime
 import io.github.hypertoolspro.pet.isPetModelId
 
+private enum class PetIslandPage { Main, SeparateSettings, ModelSelection }
+
 @Composable
 internal fun PetIslandSettingsPage(
     prefs: FlutterPrefsRepository,
     onBack: () -> Unit,
+) {
+    var page by remember { mutableStateOf(PetIslandPage.Main) }
+    AnimatedContent(
+        targetState = page,
+        transitionSpec = {
+            if (targetState != PetIslandPage.Main) {
+                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(300))) togetherWith
+                    (slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 3 } + fadeOut(tween(200)))
+            } else {
+                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 3 } + fadeIn(tween(300))) togetherWith
+                    (slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(200)))
+            }
+        },
+        label = "petIslandPage",
+        modifier = Modifier.fillMaxSize(),
+    ) { current ->
+        when (current) {
+            PetIslandPage.Main -> PetIslandMainPage(
+                prefs = prefs,
+                onBack = onBack,
+                onOpenSeparateSettings = { page = PetIslandPage.SeparateSettings },
+                onOpenModelSelection = { page = PetIslandPage.ModelSelection },
+            )
+            PetIslandPage.SeparateSettings -> PetSeparateIslandSettingsPage(
+                prefs = prefs,
+                onBack = { page = PetIslandPage.Main },
+            )
+            PetIslandPage.ModelSelection -> PetScenePage(
+                prefs = prefs,
+                onBack = { page = PetIslandPage.Main },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PetIslandMainPage(
+    prefs: FlutterPrefsRepository,
+    onBack: () -> Unit,
+    onOpenSeparateSettings: () -> Unit,
+    onOpenModelSelection: () -> Unit,
 ) {
     val context = LocalContext.current
     val modelId by rememberStringPreference(prefs, CatDenSettings.MODEL_ID, "")
@@ -42,21 +94,9 @@ internal fun PetIslandSettingsPage(
     val mode = rememberStringPreference(prefs, CatDenSettings.DISPLAY_MODE, CatDenSettings.KEEP)
     val separate = CatDenSettings.displayMode(mode.value) == CatDenSettings.SEPARATE
     val island = prefs.keepIslandSettings()
-    var showScenes by remember { mutableStateOf(false) }
-    var showSeparateSettings by remember { mutableStateOf(false) }
-
     LaunchedEffect(Unit) {
         XposedPrefsSyncApp.requestRemoteSync(context)
         PetIslandNotification.refresh(context)
-    }
-
-    if (showSeparateSettings) {
-        PetSeparateIslandSettingsPage(prefs, onBack = { showSeparateSettings = false })
-        return
-    }
-    if (showScenes) {
-        PetScenePage(prefs, onBack = { showScenes = false })
-        return
     }
 
     DetailPage(title = stringResource(R.string.pet_island_entry_title), onBack = onBack) {
@@ -132,7 +172,7 @@ internal fun PetIslandSettingsPage(
                     SettingsActionWithArrow(
                         title = stringResource(R.string.pet_separate_settings),
                         summary = stringResource(R.string.pet_separate_settings_summary),
-                        onClick = { showSeparateSettings = true },
+                        onClick = onOpenSeparateSettings,
                     )
                 }
             }
@@ -141,7 +181,7 @@ internal fun PetIslandSettingsPage(
                     SettingsActionWithArrow(
                         title = stringResource(R.string.pet_scene_manage),
                         summary = stringResource(R.string.pet_scene_manage_summary),
-                        onClick = { showScenes = true },
+                        onClick = onOpenModelSelection,
                     )
                 }
             }

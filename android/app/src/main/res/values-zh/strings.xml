@@ -1292,6 +1292,9 @@
     <string name="pet_scene_manage">前台模型选择</string>
     <string name="pet_scene_manage_summary">按应用选择宠物模型；右上角控制随机切换或恢复默认</string>
     <string name="pet_scene_random_switch_short">随机切换</string>
+    <string name="pet_scene_options">模型选项</string>
+    <string name="pet_scene_random_switch_summary">关闭时按下方应用设置切换</string>
+    <string name="pet_scene_reset_default_summary">关闭随机切换，并将所有应用恢复为默认模型</string>
     <string name="pet_scene_reset_default">一键恢复默认</string>
     <string name="pet_scene_reset_done">已恢复默认模型</string>
     <string name="pet_scene_user_tab">用户应用</string>

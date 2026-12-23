@@ -1286,6 +1286,9 @@
     <string name="pet_scene_manage">Foreground model selection</string>
     <string name="pet_scene_manage_summary">Choose pet models by app; the top-right control switches random mode or resets</string>
     <string name="pet_scene_random_switch_short">Random switching</string>
+    <string name="pet_scene_options">Model options</string>
+    <string name="pet_scene_random_switch_summary">When off, follow the app rules below</string>
+    <string name="pet_scene_reset_default_summary">Turn off random switching and reset every app to the default model</string>
     <string name="pet_scene_reset_default">Reset all</string>
     <string name="pet_scene_reset_done">All apps reset to default</string>
     <string name="pet_scene_user_tab">User apps</string>
