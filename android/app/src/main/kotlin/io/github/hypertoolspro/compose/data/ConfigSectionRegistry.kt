@@ -293,6 +293,7 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
         exactKeys = listOf(
             CatDenSettings.SHOW_ON_ISLAND,
             CatDenSettings.QUIET,
+            CatDenSettings.IGNORE_TERRAIN,
             CatDenSettings.DISPLAY_MODE,
             CatDenSettings.EXPANDABLE,
             CatDenSettings.FIXED_WIDTH_ENABLED,

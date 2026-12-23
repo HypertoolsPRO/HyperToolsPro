@@ -39,22 +39,16 @@ import io.github.hypertoolspro.compose.component.AppActionTextButton
 import io.github.hypertoolspro.compose.component.AppCard
 import io.github.hypertoolspro.compose.component.AppTextField
 import io.github.hypertoolspro.compose.component.DetailPage
-import io.github.hypertoolspro.compose.component.FixedIslandWidthPreference
-import io.github.hypertoolspro.compose.component.IslandSettingsVisibility
 import io.github.hypertoolspro.compose.component.PageTopBarIconButton
 import io.github.hypertoolspro.compose.component.PageTabRow
-import io.github.hypertoolspro.compose.component.PreferenceDropdown
 import io.github.hypertoolspro.compose.component.PreferenceSwitch
 import io.github.hypertoolspro.compose.component.SettingsActionWithArrow
 import io.github.hypertoolspro.compose.component.imageVector
 import io.github.hypertoolspro.compose.component.uiGlassBackdrop
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.rememberBooleanPreference
-import io.github.hypertoolspro.compose.data.rememberLongPreference
 import io.github.hypertoolspro.compose.data.rememberStringPreference
 import io.github.hypertoolspro.compose.theme.uiGlassPopupVisuals
-import io.github.hypertoolspro.utils.IslandWidthPreferences
-import io.github.hypertoolspro.utils.IslandWidthTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -148,7 +142,6 @@ internal fun CatDenPage(
     var reaction by remember(id) { mutableStateOf<PetMotion?>(null) }
     var reactionId by remember(id) { mutableIntStateOf(0) }
     val show = rememberBooleanPreference(prefs, CatDenSettings.SHOW_ON_ISLAND, CatDenSettings.SHOW_ON_ISLAND_DEFAULT)
-    val quiet = rememberBooleanPreference(prefs, CatDenSettings.QUIET, CatDenSettings.QUIET_DEFAULT)
     val desktopPetWidget = rememberBooleanPreference(prefs, CatDenSettings.WIDGET_HOME_ENABLED, false)
     val assistantPetWidget = rememberBooleanPreference(prefs, CatDenSettings.WIDGET_ASSISTANT_ENABLED, false)
     val activityPetWidget = rememberBooleanPreference(
@@ -163,7 +156,6 @@ internal fun CatDenPage(
     val mode = rememberStringPreference(prefs, CatDenSettings.DISPLAY_MODE, CatDenSettings.KEEP)
     val expandable = rememberBooleanPreference(prefs, CatDenSettings.EXPANDABLE, CatDenSettings.EXPANDABLE_DEFAULT)
     val separate = CatDenSettings.displayMode(mode.value) == CatDenSettings.SEPARATE
-    val island = prefs.keepIslandSettings()
 
     DisposableEffect(achievementStore) {
         val stop = achievementStore.observe { achievements = achievementStore.read() }
@@ -548,84 +540,6 @@ internal fun CatDenPage(
             DenTab.Settings -> {
                 item(key = "den-settings") {
                     AppCard(modifier = Modifier.fillMaxWidth()) {
-                        PreferenceSwitch(
-                            title = stringResource(R.string.cat_den_show),
-                            summary = stringResource(
-                                when {
-                                    selected == null -> R.string.pet_model_empty_hint
-                                    separate -> R.string.pet_display_separate_hint
-                                    island.masterEnabled && island.defaultProfile.islandEnabled -> R.string.cat_den_show_hint
-                                    else -> R.string.cat_den_enable_island
-                                },
-                            ),
-                            icon = null,
-                            checked = show.value,
-                        ) {
-                            show.value = it
-                            prefs.putBoolean(CatDenSettings.SHOW_ON_ISLAND, it)
-                            XposedPrefsSyncApp.requestRemoteSync(context)
-                            PetIslandNotification.refresh(context)
-                        }
-                        PreferenceDropdown(
-                            title = stringResource(R.string.pet_display_mode),
-                            summary = null,
-                            icon = null,
-                            items = listOf(
-                                stringResource(R.string.pet_display_keep),
-                                stringResource(R.string.pet_display_separate),
-                            ),
-                            selectedIndex = if (separate) 1 else 0,
-                            enabled = show.value,
-                        ) { index ->
-                            val value = if (index == 1) CatDenSettings.SEPARATE else CatDenSettings.KEEP
-                            mode.value = value
-                            prefs.putString(CatDenSettings.DISPLAY_MODE, value)
-                            XposedPrefsSyncApp.requestRemoteSync(context)
-                            PetIslandNotification.refresh(context)
-                        }
-                        if (separate) {
-                            PreferenceSwitch(
-                                title = stringResource(R.string.pet_display_expandable),
-                                summary = stringResource(R.string.pet_display_expandable_hint),
-                                icon = null,
-                                checked = expandable.value,
-                                enabled = show.value,
-                            ) {
-                                expandable.value = it
-                                prefs.putBoolean(CatDenSettings.EXPANDABLE, it)
-                            }
-                        }
-                        val separateEnabled = separate && show.value
-                        val fixedWidthEnabled by rememberBooleanPreference(prefs, CatDenSettings.FIXED_WIDTH_ENABLED, false)
-                        val fixedWidth by rememberLongPreference(
-                            prefs, CatDenSettings.FIXED_WIDTH, IslandWidthPreferences.DEFAULT_DP.toLong(),
-                        )
-                        IslandSettingsVisibility(visible = separateEnabled) {
-                            Column {
-                                FixedIslandWidthPreference(
-                                    title = R.string.pet_display_fixed_width_enabled,
-                                    target = IslandWidthTarget.PET,
-                                    checked = fixedWidthEnabled,
-                                    widthDp = IslandWidthPreferences.clamp(fixedWidth),
-                                    onCheckedChange = {
-                                        if (separateEnabled) prefs.putBoolean(CatDenSettings.FIXED_WIDTH_ENABLED, it)
-                                    },
-                                    onWidthChange = {
-                                        if (separateEnabled) prefs.putLong(CatDenSettings.FIXED_WIDTH, it.toLong())
-                                    },
-                                )
-                            }
-                        }
-                        PreferenceSwitch(
-                            title = stringResource(R.string.cat_den_quiet),
-                            summary = stringResource(R.string.cat_den_quiet_hint),
-                            icon = null,
-                            checked = quiet.value,
-                            enabled = show.value,
-                        ) {
-                            quiet.value = it
-                            prefs.putBoolean(CatDenSettings.QUIET, it)
-                        }
                         PreferenceSwitch(
                             title = stringResource(R.string.pet_widget_home_switch),
                             summary = stringResource(R.string.pet_widget_home_switch_hint),

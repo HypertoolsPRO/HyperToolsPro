@@ -93,6 +93,7 @@ import io.github.hypertoolspro.compose.page.settings.DebugToolsPage
 import io.github.hypertoolspro.compose.page.settings.FilterRulesPage
 import io.github.hypertoolspro.compose.page.settings.KeepIslandPage
 import io.github.hypertoolspro.compose.page.settings.extensions.MoreIslandsPage
+import io.github.hypertoolspro.compose.page.settings.extensions.PetIslandSettingsPage
 import io.github.hypertoolspro.compose.page.settings.PrivacyIslandPage
 import io.github.hypertoolspro.compose.page.settings.MiscPage
 import io.github.hypertoolspro.compose.page.settings.PresetConfigPage
@@ -863,6 +864,7 @@ private fun ExtensionSubDetailPage(
     onBack: () -> Unit,
 ) {
     when (detail) {
+        ExtensionSettingsDetail.PetIsland -> PetIslandSettingsPage(prefs, onBack)
         ExtensionSettingsDetail.Bluetooth -> BluetoothIslandPage(prefs, onBack)
         ExtensionSettingsDetail.HeartRate -> HeartRateIslandPage(prefs, onBack)
         ExtensionSettingsDetail.Charge -> ChargeIslandPage(prefs, onBack)

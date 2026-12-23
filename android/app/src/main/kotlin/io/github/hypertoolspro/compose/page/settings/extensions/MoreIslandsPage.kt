@@ -10,6 +10,7 @@ import io.github.hypertoolspro.compose.component.DetailPage
 import io.github.hypertoolspro.compose.component.SettingsActionWithArrow
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.data.rememberBooleanPreference
+import io.github.hypertoolspro.pet.CatDenSettings
 import io.github.hypertoolspro.utils.PrivacyIslandOptions
 
 private data class IslandEntry(
@@ -20,6 +21,10 @@ private data class IslandEntry(
 )
 
 private val islandEntries = listOf(
+    IslandEntry(
+        ExtensionSettingsDetail.PetIsland, R.string.pet_island_entry_title, CatDenSettings.SHOW_ON_ISLAND,
+        R.string.pet_island_entry_summary,
+    ),
     IslandEntry(
         ExtensionSettingsDetail.Bluetooth, R.string.bluetooth_island, KEY_BLUETOOTH_ISLAND,
         R.string.ext_bluetooth_summary,

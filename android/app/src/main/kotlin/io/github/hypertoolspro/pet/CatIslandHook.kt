@@ -67,6 +67,7 @@ internal object CatIslandHook : BaseHook() {
             CatDenSettings.DISPLAY_MODE,
             CatDenSettings.MODEL_ID,
             CatDenSettings.QUIET,
+            CatDenSettings.IGNORE_TERRAIN,
         ).forEach { key -> ConfigManager.addChangeListener(key, ::onConfigChanged) }
         install(module, param.defaultClassLoader)
         HookUtils.hookDynamicClassLoaders(module, ClassLoader.getSystemClassLoader()) { install(module, it) }
@@ -240,6 +241,7 @@ internal object CatIslandHook : BaseHook() {
         private var dirty = true
         private var lastTarget = WeakReference<View>(null)
         private var quiet = false
+        private var ignoreTerrain = false
         private val enteredAt = SystemClock.uptimeMillis()
         private val roaming = if (separate) IslandPetRoam() else null
         private var downAt = 0L
@@ -266,6 +268,10 @@ internal object CatIslandHook : BaseHook() {
             if (id != modelId) removeCat()
             loadModel(id, module, retry)
             quiet = ConfigManager.getBoolean(CatDenSettings.QUIET, CatDenSettings.QUIET_DEFAULT)
+            ignoreTerrain = ConfigManager.getBoolean(
+                CatDenSettings.IGNORE_TERRAIN,
+                CatDenSettings.IGNORE_TERRAIN_DEFAULT,
+            )
             dirty = true
             observe(view)
             view.postInvalidateOnAnimation()
@@ -342,7 +348,7 @@ internal object CatIslandHook : BaseHook() {
         }
 
         private fun render(target: View, model: PetAtlas) {
-            val lane = findCatLane(target, model.aspect, separate)
+            val lane = findCatLane(target, model.aspect, separate, ignoreTerrain)
             if (lane == null) {
                 removeCat()
                 return
@@ -430,8 +436,10 @@ private data class CatLane(
     }
 }
 
+private val ISLAND_CONTENT_VIEWS = setOf("xe2", "sa2", "df2")
+
 /** Find one continuous stretch of floor away from the front camera, text and icons. */
-private fun findCatLane(host: View, aspect: Float, separate: Boolean): CatLane? {
+private fun findCatLane(host: View, aspect: Float, separate: Boolean, ignoreTerrain: Boolean): CatLane? {
     val density = host.resources.displayMetrics.density
     val padding = (3 * density).roundToInt().coerceAtLeast(1)
     val visible = Rect()
@@ -492,13 +500,19 @@ private fun findCatLane(host: View, aspect: Float, separate: Boolean): CatLane? 
                 if (view.drawable == null) return
                 Rect(0, 0, view.width, view.height)
             }
-            else -> return
+            else -> {
+                // The island clock, battery and network readouts are custom
+                // views in SystemUI, not TextViews. They are still visual
+                // obstacles for the pet unless the user enables ignore-terrain.
+                if (view.javaClass.simpleName !in ISLAND_CONTENT_VIEWS) return
+                Rect(0, 0, view.width, view.height)
+            }
         }
         view.getLocationOnScreen(position)
         content.offset(position[0] - origin[0], position[1] - origin[1])
         occupied += content
     }
-    collect(host)
+    if (!ignoreTerrain) collect(host)
 
     occupied.sortBy { it.left }
     // Prefer a pet near the height of the island, then shrink only to fit an open lane.

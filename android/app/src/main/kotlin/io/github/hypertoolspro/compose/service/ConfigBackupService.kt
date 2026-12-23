@@ -118,7 +118,8 @@ internal object ConfigBackupService {
             val value = settings.opt(key)
             if (value is Boolean || value is String || value is Number) {
                 values[key] = when (key) {
-                    CatDenSettings.SHOW_ON_ISLAND, CatDenSettings.QUIET, CatDenSettings.EXPANDABLE,
+                    CatDenSettings.SHOW_ON_ISLAND, CatDenSettings.QUIET, CatDenSettings.IGNORE_TERRAIN,
+                    CatDenSettings.EXPANDABLE,
                     CatDenSettings.SHOW_IN_BOTTOM_BAR, CatDenSettings.FIXED_WIDTH_ENABLED,
                     CatDenSettings.WIDGET_HOME_ENABLED, CatDenSettings.WIDGET_ASSISTANT_ENABLED,
                     CatDenSettings.WIDGET_ACTIVE,

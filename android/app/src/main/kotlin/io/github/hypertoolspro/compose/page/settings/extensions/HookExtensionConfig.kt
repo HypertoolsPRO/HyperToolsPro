@@ -135,6 +135,7 @@ internal enum class HookExtensionDetail {
 }
 
 internal enum class ExtensionSettingsDetail {
+    PetIsland,
     Bluetooth,
     HeartRate,
     Charge,

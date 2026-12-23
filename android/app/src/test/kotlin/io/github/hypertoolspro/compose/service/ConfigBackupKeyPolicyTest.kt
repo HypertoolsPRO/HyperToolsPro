@@ -12,6 +12,7 @@ class ConfigBackupKeyPolicyTest {
         assertFalse(ConfigBackupService.isBackupKey(CatDenSettings.ADOPTED))
         assertFalse(ConfigBackupService.isBackupKey(CatDenSettings.MODEL_ID))
         assertFalse(ConfigBackupService.isBackupKey(CatDenSettings.RESTORE_KEEP_MODE_V1))
+        assertTrue(ConfigBackupService.isBackupKey(CatDenSettings.IGNORE_TERRAIN))
         assertFalse(ConfigBackupService.isBackupKey("not_a_pref"))
     }
 

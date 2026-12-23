@@ -13,6 +13,7 @@ internal object CatDenSettings {
     const val WIDGET_ASSISTANT_OPTION = "io.github.hypertoolspro.pet.ASSISTANT_WIDGET"
     const val SHOW_ON_ISLAND = "pref_cat_den_show_on_island"
     const val QUIET = "pref_cat_den_quiet"
+    const val IGNORE_TERRAIN = "pref_cat_den_ignore_terrain"
     const val DISPLAY_MODE = "pref_cat_den_display_mode"
     const val EXPANDABLE = "pref_cat_den_expandable"
     const val FIXED_WIDTH_ENABLED = "pref_cat_den_fixed_width_enabled"
@@ -24,6 +25,7 @@ internal object CatDenSettings {
     const val SHOW_ON_ISLAND_DEFAULT = true
     const val SHOW_IN_BOTTOM_BAR_DEFAULT = false
     const val QUIET_DEFAULT = false
+    const val IGNORE_TERRAIN_DEFAULT = false
     const val EXPANDABLE_DEFAULT = true
 
     fun displayMode(value: String): String = if (value == SEPARATE) SEPARATE else KEEP
