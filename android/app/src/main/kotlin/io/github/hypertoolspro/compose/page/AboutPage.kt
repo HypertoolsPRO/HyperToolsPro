@@ -164,7 +164,8 @@ internal fun AboutPage(
     }
     val logoAlpha = 1f - logoProgress
     val logoScale = 1f - logoProgress * 0.1f
-    val animationTime = rememberAboutAnimationTime(isActive)
+    val aboutArtworkVisible = logoAlpha > 0.001f || backgroundAlpha > 0.001f
+    val animationTime = rememberAboutAnimationTime(isActive && aboutArtworkVisible)
     // 跟随应用内主题（浅色/深色/跟随系统），而不是只跟随系统 uiMode。
     val darkMode = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val gradientColors = animatedGradientColors(animationTime, darkMode)
@@ -182,7 +183,7 @@ internal fun AboutPage(
 
     val captureLogoBackground = if (localLogoBackdrop != null) Modifier.layerBackdrop(localLogoBackdrop) else Modifier
     WallpaperCardHost(modifier = Modifier.fillMaxSize(), wallpaperModifier = captureLogoBackground) {
-        if (!hasWallpaper) {
+        if (!hasWallpaper && aboutArtworkVisible) {
             AnimatedAboutBackground(
                 animationTime = animationTime,
                 colors = gradientColors,
@@ -332,18 +333,20 @@ internal fun AboutPage(
                 }
             }
         }
-        AboutHero(
-            animationTime = animationTime,
-            gradientColors = gradientColors,
-            backdrop = sharedWallpaper?.backdrop ?: localLogoBackdrop,
-            darkMode = darkMode,
-            logoAlpha = logoAlpha,
-            logoScale = logoScale,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .height(heroHeight)
-                .padding(horizontal = 16.dp),
-        )
+        if (logoAlpha > 0.001f) {
+            AboutHero(
+                animationTime = animationTime,
+                gradientColors = gradientColors,
+                backdrop = sharedWallpaper?.backdrop ?: localLogoBackdrop,
+                darkMode = darkMode,
+                logoAlpha = logoAlpha,
+                logoScale = logoScale,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .height(heroHeight)
+                    .padding(horizontal = 16.dp),
+            )
+        }
         PrivacyPolicyDialog(
             show = showPrivacyPolicy,
             onDismiss = { showPrivacyPolicy = false },
@@ -633,14 +636,18 @@ private fun rememberAboutAnimationTime(running: Boolean): Float {
     var animationTime by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(running, scrolling) {
         if (!running || scrolling) return@LaunchedEffect
-        var previousFrame = 0L
+        var lastSample = 0L
         while (true) {
             withFrameNanos { frameTime ->
-                if (previousFrame != 0L) {
-                    val deltaSeconds = (frameTime - previousFrame) / 1_000_000_000f
-                    animationTime += deltaSeconds
+                if (lastSample == 0L) {
+                    lastSample = frameTime
+                } else {
+                    val elapsed = frameTime - lastSample
+                    if (elapsed >= ABOUT_ANIMATION_STEP_NANOS) {
+                        animationTime += elapsed / 1_000_000_000f
+                        lastSample = frameTime
+                    }
                 }
-                previousFrame = frameTime
             }
         }
     }
@@ -709,6 +716,7 @@ private const val DEVELOPER_PROFILE_URL = "https://github.com/HypertoolsPRO"
 private const val PROJECT_REPOSITORY_URL = "https://github.com/HypertoolsPRO/HyperToolsPro"
 private const val KEY_LOCALE = "pref_locale"
 private const val BACKGROUND_SPEED = 0.12f
+private const val ABOUT_ANIMATION_STEP_NANOS = 33_333_333L
 private const val COLOR_INTERPOLATION_SECONDS = 12f
 private const val HERO_HEIGHT_FRACTION = 0.60f
 private val DEVELOPER_TOP_GAP = 16.dp

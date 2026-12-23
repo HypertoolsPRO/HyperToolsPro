@@ -533,7 +533,7 @@ internal fun HyperToolsApp(
                                 )
                                 RootDestination.About -> AboutPage(
                                     prefs = prefs,
-                                    isActive = pagerState.currentPage == page,
+                                    isActive = pagerState.currentPage == page && !detailShown,
                                     isCheckingUpdate = isCheckingUpdate,
                                     updateAvailable = updateAvailable,
                                     onCheckUpdate = ::checkForUpdate,
