@@ -14,6 +14,8 @@ import io.github.hypertoolspro.compose.theme.PREF_CARD_GLASS_BLUR_RADIUS
 import io.github.hypertoolspro.compose.theme.PREF_CARD_GLASS_ENABLED
 import io.github.hypertoolspro.compose.theme.PREF_CARD_GLASS_TRANSPARENCY
 import io.github.hypertoolspro.compose.theme.PREF_GLASS_EFFECTS_ENABLED
+import io.github.hypertoolspro.compose.theme.MAX_PET_WIDGET_GLASS_BLUR
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_BLUR
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_HOME
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_ASSISTANT
 import io.github.hypertoolspro.compose.theme.PREF_NAVIGATION_BAR_GLASS_BLUR_RADIUS
@@ -142,6 +144,8 @@ internal object ConfigBackupService {
                     PREF_UI_GLASS_BLUR_RADIUS, PREF_CARD_GLASS_BLUR_RADIUS,
                     PREF_NAVIGATION_BAR_GLASS_BLUR_RADIUS -> (value as? Number)?.toLong()
                         ?.coerceIn(0, MAX_UI_GLASS_BLUR_RADIUS) ?: throw InvalidConfigException()
+                    PREF_PET_WIDGET_GLASS_BLUR -> (value as? Number)?.toLong()
+                        ?.coerceIn(0, MAX_PET_WIDGET_GLASS_BLUR) ?: throw InvalidConfigException()
                     PREF_WALLPAPER_BLUR_RADIUS -> (value as? Number)?.toLong()
                         ?.coerceIn(0, MAX_WALLPAPER_BLUR_RADIUS) ?: throw InvalidConfigException()
                     PREF_WALLPAPER_BRIGHTNESS -> (value as? Number)?.toLong()

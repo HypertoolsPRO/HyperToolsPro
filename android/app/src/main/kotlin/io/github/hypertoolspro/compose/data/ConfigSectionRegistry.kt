@@ -19,6 +19,7 @@ import io.github.hypertoolspro.compose.theme.PREF_FLOATING_NAVIGATION_BAR
 import io.github.hypertoolspro.compose.theme.PREF_LIQUID_GLASS_NAVIGATION_BAR
 import io.github.hypertoolspro.compose.theme.PREF_NAVIGATION_BAR_STYLE
 import io.github.hypertoolspro.compose.theme.PREF_TOP_BAR_GLASS_ENABLED
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_BLUR
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_HOME
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_ASSISTANT
 import io.github.hypertoolspro.compose.theme.PREF_UI_GLASS_BLUR_RADIUS
@@ -232,6 +233,7 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
             PREF_TOP_BAR_GLASS_ENABLED,
             PREF_PET_WIDGET_GLASS_HOME,
             PREF_PET_WIDGET_GLASS_ASSISTANT,
+            PREF_PET_WIDGET_GLASS_BLUR,
             PREF_WALLPAPER_BLUR_RADIUS,
             PREF_WALLPAPER_BRIGHTNESS,
             PREF_WALLPAPER_DARK_BRIGHTNESS,

@@ -1,5 +1,7 @@
 package io.github.hypertoolspro.compose.service
 
+import io.github.hypertoolspro.compose.data.findConfigSection
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_BLUR
 import io.github.hypertoolspro.pet.CatDenSettings
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,5 +23,11 @@ class ConfigBackupKeyPolicyTest {
         assertTrue(ConfigBackupService.isBackupKey("pref_app_config_com.example"))
         assertTrue(ConfigBackupService.isBackupKey("pref_generic_whitelist"))
         assertTrue(ConfigBackupService.isBackupKey("pref_focus_notification_match_normal"))
+    }
+
+    @Test fun petWidgetGlassBlurIsPortableAndRegistered() {
+        assertTrue(ConfigBackupService.isBackupKey(PREF_PET_WIDGET_GLASS_BLUR))
+        val section = requireNotNull(findConfigSection("theme"))
+        assertTrue(section.matches(PREF_PET_WIDGET_GLASS_BLUR))
     }
 }

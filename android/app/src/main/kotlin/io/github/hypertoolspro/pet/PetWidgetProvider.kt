@@ -18,7 +18,10 @@ import io.github.hypertoolspro.MainActivity
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.compose.data.FlutterPrefsRepository
 import io.github.hypertoolspro.compose.theme.PREF_GLASS_EFFECTS_ENABLED
+import io.github.hypertoolspro.compose.theme.DEFAULT_PET_WIDGET_GLASS_BLUR
+import io.github.hypertoolspro.compose.theme.MAX_PET_WIDGET_GLASS_BLUR
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_ASSISTANT
+import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_BLUR
 import io.github.hypertoolspro.compose.theme.PREF_PET_WIDGET_GLASS_HOME
 import java.util.concurrent.Executors
 
@@ -100,7 +103,7 @@ class PetWidgetProvider : AppWidgetProvider() {
         private const val TAG = "PetWidget"
         private const val ACTION_REFRESH = "io.github.hypertoolspro.pet.action.WIDGET_REFRESH"
         private const val KEY_WIDGET_VERSION = "widget_version"
-        private const val WIDGET_LAYOUT_REVISION = 2L
+        private const val WIDGET_LAYOUT_REVISION = 3L
         private const val ACTION_CARE_FEED = "io.github.hypertoolspro.pet.action.WIDGET_CARE_FEED"
         private const val ACTION_CARE_PLAY = "io.github.hypertoolspro.pet.action.WIDGET_CARE_PLAY"
         private const val ACTION_CARE_REST = "io.github.hypertoolspro.pet.action.WIDGET_CARE_REST"
@@ -254,17 +257,24 @@ class PetWidgetProvider : AppWidgetProvider() {
             val glassEnabled = prefs.getBoolean(PREF_GLASS_EFFECTS_ENABLED, true)
             val homeGlass = prefs.getBoolean(PREF_PET_WIDGET_GLASS_HOME, false)
             val assistantGlass = prefs.getBoolean(PREF_PET_WIDGET_GLASS_ASSISTANT, false)
-            val cache = HashMap<Boolean, RemoteViews>()
+            val glassBlur = prefs.getLong(
+                PREF_PET_WIDGET_GLASS_BLUR,
+                DEFAULT_PET_WIDGET_GLASS_BLUR,
+            ).coerceIn(0L, MAX_PET_WIDGET_GLASS_BLUR)
+            val blurLevel = petWidgetGlassLevel(glassBlur)
+            val cache = HashMap<Pair<Boolean, Int>, RemoteViews>()
             for (widgetId in ids) {
                 val assistant = manager.getAppWidgetOptions(widgetId)
                     .getBoolean(CatDenSettings.WIDGET_ASSISTANT_OPTION, false)
                 val glass = glassEnabled && if (assistant) assistantGlass else homeGlass
-                val views = cache.getOrPut(glass) { buildViews(context, glass) }
+                val views = cache.getOrPut(glass to blurLevel) {
+                    buildViews(context, glass, blurLevel)
+                }
                 manager.updateAppWidget(widgetId, views)
             }
         }
 
-        private fun buildViews(context: Context, glass: Boolean): RemoteViews {
+        private fun buildViews(context: Context, glass: Boolean, blurLevel: Int): RemoteViews {
             val app = context.applicationContext
             val views = RemoteViews(app.packageName, R.layout.pet_widget_v2)
             val prefs = FlutterPrefsRepository(app)
@@ -373,7 +383,7 @@ class PetWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.pet_widget_play, careIntent(app, ACTION_CARE_PLAY, REQUEST_PLAY))
                 views.setOnClickPendingIntent(R.id.pet_widget_rest, careIntent(app, ACTION_CARE_REST, REQUEST_REST))
             }
-            applyStyle(app, views, calendar, weatherCondition, glass, hasPetImage)
+            applyStyle(app, views, calendar, weatherCondition, glass, hasPetImage, blurLevel)
             return views
         }
 
@@ -384,25 +394,23 @@ class PetWidgetProvider : AppWidgetProvider() {
             weatherCondition: String,
             glass: Boolean,
             hasPetImage: Boolean,
+            blurLevel: Int,
         ) {
             val light = glass && isLightWallpaper(app)
             val darkIcons = light
-            val shell = when {
-                glass && light -> R.drawable.pet_widget_glass_shell_light
-                glass -> R.drawable.pet_widget_glass_shell_dark
-                else -> android.R.color.transparent
-            }
+            val level = blurLevel.coerceIn(0, PET_WIDGET_GLASS_LEVEL_COUNT - 1)
             val card = when {
-                glass && light -> R.drawable.pet_widget_glass_card_light
-                glass -> R.drawable.pet_widget_glass_card_dark
-                else -> R.drawable.pet_widget_dashboard_card
+                !glass -> R.drawable.pet_widget_dashboard_card
+                light -> PET_WIDGET_GLASS_CARD_LIGHT[level]
+                else -> PET_WIDGET_GLASS_CARD_DARK[level]
             }
             val button = when {
-                glass && light -> R.drawable.pet_widget_glass_button_light
-                glass -> R.drawable.pet_widget_glass_button_dark
-                else -> R.drawable.pet_widget_action_button
+                !glass -> R.drawable.pet_widget_action_button
+                light -> PET_WIDGET_GLASS_BUTTON_LIGHT[level]
+                else -> PET_WIDGET_GLASS_BUTTON_DARK[level]
             }
-            views.setInt(R.id.pet_widget_root, "setBackgroundResource", shell)
+            // The outer pet panel stays transparent; only the inner cards carry the glass effect.
+            views.setInt(R.id.pet_widget_root, "setBackgroundResource", android.R.color.transparent)
             views.setInt(R.id.pet_widget_weather_card, "setBackgroundResource", card)
             views.setInt(R.id.pet_widget_calendar_card, "setBackgroundResource", card)
             val actionIds = intArrayOf(
@@ -417,14 +425,14 @@ class PetWidgetProvider : AppWidgetProvider() {
             val name = if (light) 0xFF14202E.toInt() else 0xFFDEE4EC.toInt()
             val secondary = if (light) 0xFF42526B.toInt() else 0xFFC4CEDA.toInt()
             val time = if (light) 0xFF14202E.toInt() else 0xFFD5DDE8.toInt()
-            val weatherCity = if (light) 0xFF4B5A6D.toInt() else 0xFFBCC9D9.toInt()
-            val weatherTemperature = if (light) 0xFF1D2935.toInt() else 0xFFDDE5EF.toInt()
-            val weatherSubtitle = if (light) 0xFF58697F.toInt() else 0xFFAEBCCD.toInt()
-            val calendarYear = if (light) 0xFF334155.toInt() else 0xFFD6DFEA.toInt()
-            val calendarLunar = if (light) 0xFF5C6B7E.toInt() else 0xFFA9B8CA.toInt()
-            val weekday = if (light) 0xFF68788D.toInt() else 0xFF9FAFC4.toInt()
-            val date = if (light) 0xFF2A394D.toInt() else CALENDAR_DATE_COLOR
-            val action = if (light) 0xFF1F2937.toInt() else 0xFFD9E2EC.toInt()
+            val weatherCity = if (light) 0xFF4B5A6D.toInt() else 0xFFD3DEEB.toInt()
+            val weatherTemperature = if (light) 0xFF1D2935.toInt() else 0xFFF2F7FD.toInt()
+            val weatherSubtitle = if (light) 0xFF58697F.toInt() else 0xFFC3D0E0.toInt()
+            val calendarYear = if (light) 0xFF334155.toInt() else 0xFFE8F0F8.toInt()
+            val calendarLunar = if (light) 0xFF5C6B7E.toInt() else 0xFFCCD8E6.toInt()
+            val weekday = if (light) 0xFF68788D.toInt() else 0xFFBCC9D9.toInt()
+            val date = if (light) 0xFF2A394D.toInt() else 0xFFDAE4F0.toInt()
+            val action = if (light) 0xFF1F2937.toInt() else 0xFFEFF5FA.toInt()
 
             views.setTextColor(R.id.pet_widget_name, name)
             views.setTextColor(R.id.pet_widget_stats, secondary)
