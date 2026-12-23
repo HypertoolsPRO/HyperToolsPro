@@ -253,10 +253,12 @@ internal object IslandDispatcherNotifier {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .build()
 
-            val visibility = if (request.notifId == PET_ISLAND_NOTIFICATION_ID &&
-                request.notificationVisibility == Notification.VISIBILITY_SECRET
+            val visibility = if (request.notifId == PET_ISLAND_NOTIFICATION_ID ||
+                request.notifId == KEEP_ISLAND_NOTIF_ID
             ) {
-                Notification.VISIBILITY_SECRET
+                // Permanent islands control lock-screen visibility independently
+                // from whether they are also shown in the notification center.
+                request.notificationVisibility
             } else if (request.showNotification) {
                 Notification.VISIBILITY_PRIVATE
             } else {

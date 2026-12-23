@@ -3,6 +3,7 @@ package io.github.hypertoolspro.xposed.hook
 import io.github.hypertoolspro.xposed.diagnostics.profiledHook
 
 import android.app.Application
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks
@@ -35,6 +36,8 @@ object KeepIslandHook : BaseHook() {
 
     private const val PREF_KEY_PREFIX = "pref_keep_island_"
     private const val PREF_KEY_SHOW_NOTIFICATION = "pref_keep_island_show_notification"
+
+    private const val PREF_KEY_HIDE_ON_LOCKSCREEN = "pref_keep_island_hide_on_lockscreen"
 
     private const val PREF_KEY_AUTO_HIDE = "pref_keep_island_auto_hide"
 
@@ -258,6 +261,7 @@ object KeepIslandHook : BaseHook() {
         val profileKeys = listOf(
             PREF_KEY,
             PREF_KEY_SHOW_NOTIFICATION,
+            PREF_KEY_HIDE_ON_LOCKSCREEN,
             PREF_KEY_HIGHLIGHT_COLOR,
             PREF_KEY_LEFT_HIGHLIGHT,
             PREF_KEY_RIGHT_HIGHLIGHT,
@@ -500,6 +504,7 @@ object KeepIslandHook : BaseHook() {
             val texts = if (takeoverExpanded) takeover.texts else resolveKeepIslandTexts()
             val focusEnabled = profileBoolean(PREF_KEY_FOCUS_NOTIFICATION, false)
             val showNotification = profileBoolean(PREF_KEY_SHOW_NOTIFICATION, false)
+            val hideOnLockScreen = profileBoolean(PREF_KEY_HIDE_ON_LOCKSCREEN, false)
             val baseFocusContent = resolveFocusContent(context, focusEnabled || showNotification)
             val focusContent = if (!takeoverExpanded) baseFocusContent else baseFocusContent.copy(
                 title = " ",
@@ -523,6 +528,11 @@ object KeepIslandHook : BaseHook() {
                 firstFloat = false,
                 enableFloat = false,
                 showNotification = showNotification,
+                notificationVisibility = if (hideOnLockScreen) {
+                    Notification.VISIBILITY_SECRET
+                } else {
+                    Notification.VISIBILITY_PRIVATE
+                },
                 preserveStatusBarSmallIcon = false,
                 isOngoing = true,
                 showIslandIcon = showIslandIcon,
@@ -588,6 +598,7 @@ object KeepIslandHook : BaseHook() {
                 else configuredHighlight != null && profileBoolean(PREF_KEY_RIGHT_HIGHLIGHT, false)
             val focusEnabled = profileBoolean(PREF_KEY_FOCUS_NOTIFICATION, false)
             val showNotification = profileBoolean(PREF_KEY_SHOW_NOTIFICATION, false)
+            val hideOnLockScreen = profileBoolean(PREF_KEY_HIDE_ON_LOCKSCREEN, false)
             val baseFocusContent = resolveFocusContent(context, focusEnabled || showNotification)
             val focusContent = if (!takeoverExpanded) baseFocusContent else baseFocusContent.copy(
                 title = " ",
@@ -624,6 +635,11 @@ object KeepIslandHook : BaseHook() {
                 firstFloat = false,
                 enableFloat = false,
                 showNotification = showNotification,
+                notificationVisibility = if (hideOnLockScreen) {
+                    Notification.VISIBILITY_SECRET
+                } else {
+                    Notification.VISIBILITY_PRIVATE
+                },
                 preserveStatusBarSmallIcon = false,
                 isOngoing = true,
                 showIslandIcon = showIslandIcon,

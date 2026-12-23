@@ -231,6 +231,8 @@
     <string name="keep_island_island_config">Island configuration</string>
     <string name="keep_island_focus_config">Focus notification configuration</string>
     <string name="keep_island_show_notification">Show in notification center</string>
+    <string name="keep_island_hide_on_lockscreen">Hide on lock screen</string>
+    <string name="keep_island_hide_on_lockscreen_hint">Hide the always-on island notification card and AOD icon while the screen is locked</string>
     <string name="keep_island_auto_hide">Auto Hide</string>
     <string name="keep_island_auto_hide_summary">Automatically hide the blank island when a notification arrives, and restore it when dismissed</string>
     <string name="keep_island_hide_landscape">Hide in Landscape</string>
@@ -1256,6 +1258,8 @@
     <string name="pet_display_expandable_hint">Expand the pet island to open the mini den and care for your pet</string>
     <string name="pet_display_hide_on_lockscreen">Hide on lock screen</string>
     <string name="pet_display_hide_on_lockscreen_hint">Hide the pet separate island while the screen is locked; it returns after unlock</string>
+    <string name="pet_display_show_notification_center">Show in notification center</string>
+    <string name="pet_display_show_notification_center_hint">Show the pet notification in the notification center; island expansion and interactions stay available</string>
     <string name="pet_care_pet">Pet</string>
     <string name="pet_care_rest">Rest</string>
     <string name="pet_care_energy">Energy</string>

@@ -71,6 +71,11 @@ internal fun PetIslandSettingsPage(
         CatDenSettings.HIDE_ON_LOCKSCREEN,
         CatDenSettings.HIDE_ON_LOCKSCREEN_DEFAULT,
     )
+    val showNotificationCenter = rememberBooleanPreference(
+        prefs,
+        CatDenSettings.SHOW_NOTIFICATION_CENTER,
+        CatDenSettings.SHOW_NOTIFICATION_CENTER_DEFAULT,
+    )
     val separate = CatDenSettings.displayMode(mode.value) == CatDenSettings.SEPARATE
     val island = prefs.keepIslandSettings()
 
@@ -143,6 +148,19 @@ internal fun PetIslandSettingsPage(
                             onCheckedChange = { enabled ->
                                 hideOnLockScreen.value = enabled
                                 prefs.putBoolean(CatDenSettings.HIDE_ON_LOCKSCREEN, enabled)
+                                XposedPrefsSyncApp.requestRemoteSync(context)
+                                PetIslandNotification.refresh(context)
+                            },
+                        )
+                        PreferenceSwitch(
+                            title = stringResource(R.string.pet_display_show_notification_center),
+                            summary = stringResource(R.string.pet_display_show_notification_center_hint),
+                            icon = null,
+                            checked = showNotificationCenter.value,
+                            enabled = show.value,
+                            onCheckedChange = { enabled ->
+                                showNotificationCenter.value = enabled
+                                prefs.putBoolean(CatDenSettings.SHOW_NOTIFICATION_CENTER, enabled)
                                 XposedPrefsSyncApp.requestRemoteSync(context)
                                 PetIslandNotification.refresh(context)
                             },

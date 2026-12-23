@@ -237,6 +237,8 @@
     <string name="keep_island_island_config">岛配置</string>
     <string name="keep_island_focus_config">焦点通知配置</string>
     <string name="keep_island_show_notification">通知中心显示</string>
+    <string name="keep_island_hide_on_lockscreen">锁屏时不显示</string>
+    <string name="keep_island_hide_on_lockscreen_hint">锁屏时隐藏常驻岛的通知卡片和息屏图标，解锁后恢复</string>
     <string name="keep_island_auto_hide">自动隐藏</string>
     <string name="keep_island_auto_hide_summary">通知到来时自动隐藏空白岛，通知消失后自动恢复</string>
     <string name="keep_island_hide_landscape">横屏时隐藏</string>
@@ -1262,6 +1264,8 @@
     <string name="pet_display_expandable_hint">展开宠物岛即可打开迷你小窝，快速照顾宠物</string>
     <string name="pet_display_hide_on_lockscreen">锁屏时不显示</string>
     <string name="pet_display_hide_on_lockscreen_hint">锁屏时隐藏桌宠单独岛，解锁后恢复显示</string>
+    <string name="pet_display_show_notification_center">通知中心显示</string>
+    <string name="pet_display_show_notification_center_hint">在通知中心显示桌宠常驻通知；关闭后仍保留岛的展开与互动</string>
     <string name="pet_care_pet">摸摸</string>
     <string name="pet_care_rest">休息</string>
     <string name="pet_care_energy">体力</string>

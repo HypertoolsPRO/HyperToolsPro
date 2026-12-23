@@ -97,6 +97,11 @@ internal object PetIslandNotification {
         val expandable = prefs.getBoolean(CatDenSettings.EXPANDABLE, CatDenSettings.EXPANDABLE_DEFAULT)
         val hideOnLockScreen = expandable &&
             prefs.getBoolean(CatDenSettings.HIDE_ON_LOCKSCREEN, CatDenSettings.HIDE_ON_LOCKSCREEN_DEFAULT)
+        val showNotificationCenter = expandable &&
+            prefs.getBoolean(
+                CatDenSettings.SHOW_NOTIFICATION_CENTER,
+                CatDenSettings.SHOW_NOTIFICATION_CENTER_DEFAULT,
+            )
         val quiet = prefs.getBoolean(CatDenSettings.QUIET, CatDenSettings.QUIET_DEFAULT)
         val state = CatDenStore(app, id).read() ?: CatState()
         val displayName = state.nickname ?: model.name
@@ -122,7 +127,7 @@ internal object PetIslandNotification {
                 timeoutSecs = Int.MAX_VALUE,
                 firstFloat = false,
                 enableFloat = false,
-                showNotification = expandable,
+                showNotification = showNotificationCenter,
                 islandOnly = !expandable,
                 isOngoing = true,
                 clearBeforePost = postedExpandable != expandable,
@@ -134,7 +139,7 @@ internal object PetIslandNotification {
                 focusIslandExpandRemoteViews = dark,
                 sourcePackage = app.packageName,
                 sourceChannelId = "pet_den",
-                notificationVisibility = if (hideOnLockScreen) {
+                notificationVisibility = if (!expandable || hideOnLockScreen) {
                     Notification.VISIBILITY_SECRET
                 } else {
                     Notification.VISIBILITY_PRIVATE

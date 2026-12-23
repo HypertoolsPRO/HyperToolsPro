@@ -105,6 +105,7 @@ internal enum class KeepIslandScene(val storagePrefix: String) {
 internal data class KeepIslandProfile(
     val islandEnabled: Boolean = false,
     val showNotification: Boolean = false,
+    val hideOnLockScreen: Boolean = false,
     val highlightColor: String = "",
     val leftHighlight: Boolean = false,
     val rightHighlight: Boolean = false,
@@ -702,6 +703,10 @@ class FlutterPrefsRepository(context: Context) {
     ): KeepIslandProfile = KeepIslandProfile(
         islandEnabled = getBoolean(keepIslandKey(scene, KEY_KEEP_ISLAND), fallback.islandEnabled),
         showNotification = getBoolean(keepIslandKey(scene, KEY_KEEP_ISLAND_SHOW_NOTIFICATION), fallback.showNotification),
+        hideOnLockScreen = getBoolean(
+            keepIslandKey(scene, KEY_KEEP_ISLAND_HIDE_ON_LOCKSCREEN),
+            fallback.hideOnLockScreen,
+        ),
         highlightColor = getString(keepIslandKey(scene, KEY_KEEP_ISLAND_HIGHLIGHT_COLOR), fallback.highlightColor),
         leftHighlight = getBoolean(keepIslandKey(scene, KEY_KEEP_ISLAND_LEFT_HIGHLIGHT), fallback.leftHighlight),
         rightHighlight = getBoolean(keepIslandKey(scene, KEY_KEEP_ISLAND_RIGHT_HIGHLIGHT), fallback.rightHighlight),
@@ -753,6 +758,7 @@ class FlutterPrefsRepository(context: Context) {
         fun key(base: String) = keepIslandKey(scene, base)
         putBooleanIfChanged(key(KEY_KEEP_ISLAND), previous.islandEnabled, value.islandEnabled, force)
         putBooleanIfChanged(key(KEY_KEEP_ISLAND_SHOW_NOTIFICATION), previous.showNotification, value.showNotification, force)
+        putBooleanIfChanged(key(KEY_KEEP_ISLAND_HIDE_ON_LOCKSCREEN), previous.hideOnLockScreen, value.hideOnLockScreen, force)
         putStringIfChanged(key(KEY_KEEP_ISLAND_HIGHLIGHT_COLOR), previous.highlightColor, value.highlightColor, force)
         putBooleanIfChanged(key(KEY_KEEP_ISLAND_LEFT_HIGHLIGHT), previous.leftHighlight, value.leftHighlight, force)
         putBooleanIfChanged(key(KEY_KEEP_ISLAND_RIGHT_HIGHLIGHT), previous.rightHighlight, value.rightHighlight, force)
@@ -964,6 +970,7 @@ class FlutterPrefsRepository(context: Context) {
         const val KEY_KEEP_ISLAND_LOCKED_FOLLOW_DEFAULT =
             "pref_keep_island_locked_follow_default"
         const val KEY_KEEP_ISLAND_SHOW_NOTIFICATION = "pref_keep_island_show_notification"
+        const val KEY_KEEP_ISLAND_HIDE_ON_LOCKSCREEN = "pref_keep_island_hide_on_lockscreen"
         const val KEY_KEEP_ISLAND_AUTO_HIDE = "pref_keep_island_auto_hide"
         const val KEY_KEEP_ISLAND_HIDE_LANDSCAPE = "pref_keep_island_hide_landscape"
         const val KEY_KEEP_ISLAND_HIGHLIGHT_COLOR = "pref_keep_island_highlight_color"

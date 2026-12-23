@@ -604,6 +604,17 @@ private fun KeepIslandSceneContent(
                         enabled = profileEnabled && profile.focusNotification,
                     ) { index -> updateProfile { it.copy(expandTextColorMode = textColorValues[index]) } }
                 }
+                if (scene != KeepIslandScene.Locked) {
+                    PreferenceSwitch(
+                        title = stringResource(R.string.keep_island_hide_on_lockscreen),
+                        summary = stringResource(R.string.keep_island_hide_on_lockscreen_hint),
+                        icon = null,
+                        checked = profile.hideOnLockScreen,
+                        enabled = sceneControlsEnabled,
+                    ) { enabled ->
+                        updateProfile { it.copy(hideOnLockScreen = enabled) }
+                    }
+                }
                 PreferenceSwitch(
                     title = stringResource(R.string.keep_island_show_notification),
                     summary = null,
