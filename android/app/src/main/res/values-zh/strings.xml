@@ -83,7 +83,6 @@
     <string name="notification_mode">通知</string>
     <string name="notification_island_apps">通知上岛APP</string>
     <string name="toast_island_apps">Toast上岛APP</string>
-    <string name="invert_selection">反选</string>
     <string name="enabled_apps_count">已启用 %1$d 个 APP</string>
     <string name="toast_mode">Toast</string>
     <string name="toast_forward">转发标准 Toast</string>

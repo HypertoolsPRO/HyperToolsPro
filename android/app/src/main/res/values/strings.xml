@@ -77,7 +77,6 @@
     <string name="notification_mode">Notification</string>
     <string name="notification_island_apps">Notification island apps</string>
     <string name="toast_island_apps">Toast island apps</string>
-    <string name="invert_selection">Invert selection</string>
     <string name="enabled_apps_count">%1$d apps enabled</string>
     <string name="toast_mode">Toast</string>
     <string name="toast_forward">Forward standard toast</string>
