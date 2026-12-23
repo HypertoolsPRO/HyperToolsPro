@@ -39,6 +39,9 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
     @Volatile
     private var xposedService: XposedService? = null
 
+    /** Only the UI/configuration process may write RemotePreferences. */
+    private var mainProcess = false
+
     private val syncLock = Any()
     private val syncExecutor = Executors.newSingleThreadScheduledExecutor()
     private val pendingKeys = linkedSetOf<String>()
@@ -100,9 +103,10 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
 
     override fun onCreate() {
         super.onCreate()
+        mainProcess = Application.getProcessName() == packageName
         AppText.init(this)
         ModuleText.setLocalizer { source -> AppText.tr(source) }
-        if (Application.getProcessName() == packageName) {
+        if (mainProcess) {
             val petPrefs = FlutterPrefsRepository(this)
             if (!petPrefs.getBoolean(CatDenSettings.RESTORE_KEEP_MODE_V1, false)) {
                 // Undo the previous forced "separate only" mode and bring the
@@ -117,9 +121,14 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
             this,
             configPrefs.getString("flutter.pref_locale", "").orEmpty(),
         )
-        XposedServiceHelper.registerListener(this)
-        configPrefs.registerOnSharedPreferenceChangeListener(configPrefsListener)
-        if (Application.getProcessName() == packageName) {
+        // The screen-recorder control service runs in a separate process and has no
+        // reason to own the configuration sync. Letting it register here would make it
+        // full-sync its potentially stale SharedPreferences copy back into
+        // RemotePreferences, undoing changes made by the UI process (for example the
+        // pet/keep-island switches).
+        if (mainProcess) {
+            XposedServiceHelper.registerListener(this)
+            configPrefs.registerOnSharedPreferenceChangeListener(configPrefsListener)
             // Also cancels a stale independent pet-island notification when
             // the pet is back in the always-on island. Retry once after the
             // old SystemUI hook has had time to be replaced.
@@ -129,24 +138,25 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
                 3000L,
                 TimeUnit.MILLISECONDS,
             )
-        }
-        if (Application.getProcessName() == packageName) {
             PetWidgetProvider.requestUpdateIfVersionChanged(this)
             syncExecutor.execute { PetModelStore(this).seedBuiltInModels() }
         }
     }
 
     override fun onTerminate() {
-        configPrefs.unregisterOnSharedPreferenceChangeListener(configPrefsListener)
-        xposedService = null
-        ServiceState.markNotReady()
-        syncExecutor.shutdownNow()
+        if (mainProcess) {
+            configPrefs.unregisterOnSharedPreferenceChangeListener(configPrefsListener)
+            xposedService = null
+            ServiceState.markNotReady()
+            syncExecutor.shutdownNow()
+        }
         super.onTerminate()
     }
 
     // ── XposedService 回调 ────────────────────────────────────────────────────
 
     override fun onServiceBind(service: XposedService) {
+        if (!mainProcess) return
         synchronized(syncLock) { xposedService = service }
         ServiceState.markReady(service.apiVersion, service.frameworkName, service.frameworkVersion)
         Log.d(TAG, "XposedService bound, syncing sharded prefs")
@@ -155,6 +165,7 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
     }
 
     override fun onServiceDied(service: XposedService) {
+        if (!mainProcess) return
         synchronized(syncLock) {
             if (xposedService !== service) return
             xposedService = null
@@ -493,5 +504,16 @@ class XposedPrefsSyncApp : Application(), XposedServiceHelper.OnServiceListener 
         fun getFrameworkVersion(): String = ServiceState.getFrameworkVersion()
 
         fun awaitReady(timeoutMs: Long = 1500): Boolean = ServiceState.awaitReady(timeoutMs)
+
+        /**
+         * Re-assert the UI process's local configuration against RemotePreferences.
+         * Used when entering the pet/keep-island settings so a stale snapshot from
+         * another process cannot keep old visual switches active.
+         */
+        fun requestRemoteSync(context: Context) {
+            if (Application.getProcessName() != context.packageName) return
+            val app = context.applicationContext as? XposedPrefsSyncApp ?: return
+            app.enqueueSync(null)
+        }
     }
 }

@@ -57,8 +57,17 @@ internal object CatIslandHook : BaseHook() {
     private var loadJob: Job? = null
 
     override fun getTag() = TAG
+    override val configChangeKey = CatDenSettings.SHOW_ON_ISLAND
 
     override fun onInit(module: XposedModule, param: PackageLoadedParam) {
+        // A global listener only observes a shard after it has been read once.
+        // Register the remaining pet keys explicitly so show/mode changes always
+        // reach the island overlay even if the pet is not currently visible.
+        listOf(
+            CatDenSettings.DISPLAY_MODE,
+            CatDenSettings.MODEL_ID,
+            CatDenSettings.QUIET,
+        ).forEach { key -> ConfigManager.addChangeListener(key, ::onConfigChanged) }
         install(module, param.defaultClassLoader)
         HookUtils.hookDynamicClassLoaders(module, ClassLoader.getSystemClassLoader()) { install(module, it) }
     }

@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.compose.component.imageVector
 import io.github.hypertoolspro.R
+import io.github.hypertoolspro.XposedPrefsSyncApp
 import io.github.hypertoolspro.compose.component.AppCard
 import io.github.hypertoolspro.compose.component.ColorPaletteDialog
 import io.github.hypertoolspro.compose.component.DetailPage
@@ -104,12 +105,16 @@ internal fun KeepIslandPage(
     var showInterval by remember { mutableStateOf(false) }
     var showColor by remember { mutableStateOf(false) }
     var selectedScene by remember { mutableStateOf(KeepIslandScene.Default) }
+    LaunchedEffect(Unit) { XposedPrefsSyncApp.requestRemoteSync(context) }
 
     fun update(next: KeepIslandSettings, refreshNotification: Boolean = true) {
         val previous = settings
         if (previous == next) return
         settings = next
         prefs.setKeepIslandSettings(previous, next)
+        if (previous.masterEnabled != next.masterEnabled) {
+            XposedPrefsSyncApp.requestRemoteSync(context)
+        }
         if (refreshNotification) KeepIslandService.refresh(context)
     }
 

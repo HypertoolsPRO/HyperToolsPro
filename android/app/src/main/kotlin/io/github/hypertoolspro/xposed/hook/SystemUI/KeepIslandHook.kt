@@ -274,6 +274,11 @@ object KeepIslandHook : BaseHook() {
         )
         val keys = LinkedHashSet<String>()
         keys += profileKeys
+        keys += listOf(
+            KEEP_ISLAND_MASTER_KEY,
+            PREF_KEY_AUTO_HIDE,
+            PREF_KEY_HIDE_LANDSCAPE,
+        )
         for (scene in listOf("charging_", "locked_")) {
             for (base in profileKeys) {
                 keys += if (base == PREF_KEY) {

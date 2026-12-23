@@ -21,6 +21,7 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 
 ## 修复
 - 取消滚动期间的模糊与动画降级，避免滚动时卡片模糊消失、底栏短暂变白、标签和选中态丢失
+- 修复配置同步：只允许主进程写 RemotePreferences，避免录屏控制进程用旧配置覆盖小宠/常驻岛开关；进入小宠与常驻岛设置时重新校准配置，并补齐相关监听
 
 ## 界面调整
 - 移除应用选择页顶部的全选 / 反选，以及菜单中的同名操作

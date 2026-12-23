@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.hypertoolspro.R
+import io.github.hypertoolspro.XposedPrefsSyncApp
 import io.github.hypertoolspro.compose.component.AppActionTextButton
 import io.github.hypertoolspro.compose.component.AppCard
 import io.github.hypertoolspro.compose.component.AppTextField
@@ -155,6 +156,10 @@ internal fun CatDenPage(
         CatDenSettings.WIDGET_ACTIVE,
         CatDenSettings.WIDGET_ACTIVE_DEFAULT,
     )
+    LaunchedEffect(Unit) {
+        XposedPrefsSyncApp.requestRemoteSync(context)
+        PetIslandNotification.refresh(context)
+    }
     val mode = rememberStringPreference(prefs, CatDenSettings.DISPLAY_MODE, CatDenSettings.KEEP)
     val expandable = rememberBooleanPreference(prefs, CatDenSettings.EXPANDABLE, CatDenSettings.EXPANDABLE_DEFAULT)
     val separate = CatDenSettings.displayMode(mode.value) == CatDenSettings.SEPARATE
@@ -558,6 +563,7 @@ internal fun CatDenPage(
                         ) {
                             show.value = it
                             prefs.putBoolean(CatDenSettings.SHOW_ON_ISLAND, it)
+                            XposedPrefsSyncApp.requestRemoteSync(context)
                             PetIslandNotification.refresh(context)
                         }
                         PreferenceDropdown(
@@ -574,6 +580,7 @@ internal fun CatDenPage(
                             val value = if (index == 1) CatDenSettings.SEPARATE else CatDenSettings.KEEP
                             mode.value = value
                             prefs.putString(CatDenSettings.DISPLAY_MODE, value)
+                            XposedPrefsSyncApp.requestRemoteSync(context)
                             PetIslandNotification.refresh(context)
                         }
                         if (separate) {
