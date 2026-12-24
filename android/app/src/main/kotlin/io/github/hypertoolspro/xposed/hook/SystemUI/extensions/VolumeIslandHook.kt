@@ -471,7 +471,8 @@ object VolumeIslandHook : BaseHook() {
         val notificationManager = app.getSystemService(NotificationManager::class.java)
         val filter = runCatching { notificationManager?.currentInterruptionFilter }
             .getOrNull() ?: 0
-        val dnd = filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL
+        val dnd = miuiDndMode(app)
+            ?: (filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL)
         val sourceContainer = container.getTag(R.id.volume_island_ringer_container) as? View
         val sourceImages = ArrayList<ImageView>()
         if (sourceContainer != null) collectImageViews(sourceContainer, sourceImages)
@@ -549,6 +550,53 @@ object VolumeIslandHook : BaseHook() {
         val id = pluginDrawableId(context, *names)
         if (id == 0) return null
         return runCatching { context.getDrawable(id) }.getOrNull()
+    }
+
+    private fun soundModeClass(): Class<*>? {
+        return runCatching { Class.forName("android.provider.MiuiSettings\$SoundMode") }.getOrNull()
+    }
+
+    private fun miuiSilentMode(context: Context): Boolean? {
+        return runCatching {
+            val type = soundModeClass() ?: return null
+            val method = type.getMethod("isSilenceModeOn", Context::class.java)
+            method.invoke(null, context) as? Boolean
+        }.getOrNull()
+    }
+
+    private fun setMiuiSilentMode(context: Context, silent: Boolean): Boolean {
+        return runCatching {
+            val type = soundModeClass() ?: return false
+            val method = type.getMethod(
+                "setSilenceModeOn",
+                Context::class.java,
+                Boolean::class.javaPrimitiveType,
+            )
+            method.invoke(null, context, silent)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun miuiDndMode(context: Context): Boolean? {
+        return runCatching {
+            val type = soundModeClass() ?: return null
+            val method = type.getMethod("isZenModeOn", Context::class.java)
+            method.invoke(null, context) as? Boolean
+        }.getOrNull()
+    }
+
+    private fun setMiuiDndMode(context: Context, enabled: Boolean): Boolean {
+        return runCatching {
+            val type = soundModeClass() ?: return false
+            val method = type.getMethod(
+                "setZenModeOn",
+                Context::class.java,
+                Boolean::class.javaPrimitiveType,
+                String::class.java,
+            )
+            method.invoke(null, context, enabled, "volume_island")
+            true
+        }.getOrDefault(false)
     }
 
     private fun collectTaggedViews(root: View, tagKey: Int, out: MutableList<View>) {
@@ -870,30 +918,49 @@ object VolumeIslandHook : BaseHook() {
         val app = context.applicationContext ?: context
         when (kind) {
             ISLAND_TOUCH_RINGER -> {
-                val audio = app.getSystemService(AudioManager::class.java) ?: return
-                val next = if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-                    AudioManager.RINGER_MODE_SILENT
-                } else {
-                    AudioManager.RINGER_MODE_NORMAL
+                val audio = app.getSystemService(AudioManager::class.java)
+                val silent = miuiSilentMode(app)
+                    ?: audio?.let { it.ringerMode != AudioManager.RINGER_MODE_NORMAL }
+                    ?: return
+                val nextSilent = !silent
+                if (!setMiuiSilentMode(app, nextSilent)) {
+                    audio?.let {
+                        runCatching {
+                            it.setRingerMode(
+                                if (nextSilent) {
+                                    AudioManager.RINGER_MODE_SILENT
+                                } else {
+                                    AudioManager.RINGER_MODE_NORMAL
+                                },
+                            )
+                        }
+                    }
                 }
-                runCatching { audio.setRingerMode(next) }
             }
             ISLAND_TOUCH_DND -> {
                 val notificationManager =
-                    app.getSystemService(NotificationManager::class.java) ?: return
-                val current = runCatching {
-                    notificationManager.currentInterruptionFilter
-                }.getOrDefault(0)
-                val next =
-                    if (current == 0 || current == NotificationManager.INTERRUPTION_FILTER_ALL) {
-                        NotificationManager.INTERRUPTION_FILTER_PRIORITY
-                    } else {
-                        NotificationManager.INTERRUPTION_FILTER_ALL
+                    app.getSystemService(NotificationManager::class.java)
+                val filter = runCatching {
+                    notificationManager?.currentInterruptionFilter
+                }.getOrNull() ?: 0
+                val dnd = miuiDndMode(app)
+                    ?: (filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL)
+                val nextDnd = !dnd
+                if (!setMiuiDndMode(app, nextDnd)) {
+                    notificationManager?.let { manager ->
+                        runCatching {
+                            manager.setInterruptionFilter(
+                                if (nextDnd) {
+                                    NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                                } else {
+                                    NotificationManager.INTERRUPTION_FILTER_ALL
+                                },
+                            )
+                        }.onFailure { error ->
+                            moduleRef?.let { logError(it, "DND toggle failed: ${error.message}") }
+                        }
                     }
-                runCatching { notificationManager.setInterruptionFilter(next) }
-                    .onFailure { error ->
-                        moduleRef?.let { logError(it, "DND toggle failed: ${error.message}") }
-                    }
+                }
             }
         }
         mainHandler.postDelayed(
@@ -1244,24 +1311,45 @@ object VolumeIslandHook : BaseHook() {
                     postVolume(app, streamForPage(page), forceRefresh = true)
                 }
                 "ringer" -> {
+                    val notificationManager =
+                        app.getSystemService(NotificationManager::class.java)
                     when (intent.getIntExtra(EXTRA_PANEL_RINGER, 0)) {
                         0 -> {
-                            runCatching { audioManager.setRingerMode(AudioManager.RINGER_MODE_NORMAL) }
-                            runCatching {
-                                app.getSystemService(NotificationManager::class.java)
-                                    ?.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                            if (!setMiuiSilentMode(app, false)) {
+                                runCatching {
+                                    audioManager.setRingerMode(AudioManager.RINGER_MODE_NORMAL)
+                                }
+                            }
+                            if (!setMiuiDndMode(app, false)) {
+                                runCatching {
+                                    notificationManager?.setInterruptionFilter(
+                                        NotificationManager.INTERRUPTION_FILTER_ALL,
+                                    )
+                                }
                             }
                         }
                         1 -> {
-                            runCatching { audioManager.setRingerMode(AudioManager.RINGER_MODE_SILENT) }
-                            runCatching {
-                                app.getSystemService(NotificationManager::class.java)
-                                    ?.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                            if (!setMiuiSilentMode(app, true)) {
+                                runCatching {
+                                    audioManager.setRingerMode(AudioManager.RINGER_MODE_SILENT)
+                                }
+                            }
+                            if (!setMiuiDndMode(app, false)) {
+                                runCatching {
+                                    notificationManager?.setInterruptionFilter(
+                                        NotificationManager.INTERRUPTION_FILTER_ALL,
+                                    )
+                                }
                             }
                         }
-                        2 -> runCatching {
-                            app.getSystemService(NotificationManager::class.java)
-                                ?.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                        2 -> {
+                            if (!setMiuiDndMode(app, true)) {
+                                runCatching {
+                                    notificationManager?.setInterruptionFilter(
+                                        NotificationManager.INTERRUPTION_FILTER_PRIORITY,
+                                    )
+                                }
+                            }
                         }
                     }
                     postVolume(app, streamForPage(selectedPanelPage), forceRefresh = true)
@@ -1340,8 +1428,11 @@ object VolumeIslandHook : BaseHook() {
 
         val notificationManager = app.getSystemService(NotificationManager::class.java)
         val filter = runCatching { notificationManager?.currentInterruptionFilter }.getOrNull() ?: 0
-        val dnd = filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL
-        val ringing = audioManager.ringerMode == AudioManager.RINGER_MODE_NORMAL
+        val dnd = miuiDndMode(app)
+            ?: (filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL)
+        val silent = miuiSilentMode(app)
+            ?: (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL)
+        val ringing = !silent
         val moduleContext = app.moduleContext()
         val ringingLabel = moduleContext.getString(R.string.volume_island_ringing)
         val silentLabel = moduleContext.getString(R.string.volume_island_silent)
