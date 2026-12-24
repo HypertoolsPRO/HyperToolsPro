@@ -84,6 +84,7 @@ object VolumeIslandHook : BaseHook() {
         "pref_volume_island_hide_native_silent_dnd"
     private const val NOTIF_ID = 0x564F4C55
     private const val ISLAND_TIMEOUT_SECONDS = 7
+    private const val SHOW_REASON_VOLUME_CHANGED = 1
     private const val MODE_FEEDBACK_DURATION_MS = 2_000L
     private const val BAR_ANIMATION_FRAME_MS = 16L
     private const val BAR_ANIMATION_DURATION_MS = 140L
@@ -227,6 +228,14 @@ object VolumeIslandHook : BaseHook() {
     private var dndTimerEndRunnable: Runnable? = null
     private var silentTimerGeneration = 0L
     private var dndTimerGeneration = 0L
+    private class OfficialVolumeShowRequest(
+        val stream: Int,
+        val flags: Int,
+    ) {
+        var handled = false
+    }
+
+    private val officialVolumeShowRequest = ThreadLocal<OfficialVolumeShowRequest?>()
     private var timerTickerWindow: WeakReference<View>? = null
     private var timerTickerScheduled = false
     private var timerTickerRetries = 0
@@ -322,6 +331,7 @@ object VolumeIslandHook : BaseHook() {
                 if (app != null && !registered) initialize(app, module)
                 result
             }
+            hookVolumeController(module, param.defaultClassLoader)
             hookClassLoaderDiscovery(module, param.defaultClassLoader)
             hookStockClassLoad(module, param.defaultClassLoader)
             log(module) { "hooked Application.onCreate" }
@@ -354,6 +364,81 @@ object VolumeIslandHook : BaseHook() {
             hookDeviceNotificationIsland(module, param.defaultClassLoader)
         }.onFailure {
             logError(module, "device notification island hook failed: ${it.message}")
+        }
+    }
+
+    /**
+     * HyperIsland displays its volume island when the system volume controller
+     * dispatches onShowRequested for an actual volume-change UI request. It does
+     * not wait for the stock VolumePanelViewController.showH method, which can be
+     * skipped in full-screen / embedded volume-panel scenarios.
+     */
+    private fun hookVolumeController(module: XposedModule, classLoader: ClassLoader) {
+        runCatching {
+            val controller = classLoader.loadClass("com.android.systemui.volume.VolumeDialogControllerImpl")
+            val onVolumeChanged = controller.declaredMethods.firstOrNull { candidate ->
+                candidate.name == "onVolumeChangedW" &&
+                    candidate.parameterCount in 2..3 &&
+                    candidate.parameterTypes.getOrNull(0) == Int::class.java &&
+                    candidate.parameterTypes.getOrNull(1) == Int::class.java
+            } ?: throw NoSuchMethodException("VolumeDialogControllerImpl.onVolumeChangedW")
+            module.profiledHook("VolumeIslandHook", onVolumeChanged).intercept { chain ->
+                val stream = chain.args.getOrNull(0) as? Int
+                val flags = chain.args.getOrNull(1) as? Int
+                if (stream == null || flags == null) return@intercept chain.proceed()
+                val previous = officialVolumeShowRequest.get()
+                val request = OfficialVolumeShowRequest(stream, flags)
+                officialVolumeShowRequest.set(request)
+                try {
+                    chain.proceed()
+                } finally {
+                    if (previous == null) {
+                        officialVolumeShowRequest.remove()
+                    } else {
+                        officialVolumeShowRequest.set(previous)
+                    }
+                }
+            }
+            val callbacksField = controller.getDeclaredField("mCallbacks")
+            val callbacksType = callbacksField.type
+            val onShowRequested = runCatching {
+                callbacksType.getDeclaredMethod(
+                    "onShowRequested",
+                    Int::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType,
+                )
+            }.getOrNull() ?: callbacksType.declaredMethods.firstOrNull { candidate ->
+                candidate.name == "onShowRequested" &&
+                    candidate.parameterCount == 3 &&
+                    candidate.parameterTypes.getOrNull(0) == Int::class.java
+            }
+            if (onShowRequested == null) {
+                throw NoSuchMethodException("callbacks.onShowRequested")
+            }
+            module.profiledHook("VolumeIslandHook", onShowRequested).intercept { chain ->
+                val request = officialVolumeShowRequest.get()
+                if (request != null &&
+                    !request.handled &&
+                    (request.flags and AudioManager.FLAG_SHOW_UI) != 0 &&
+                    ConfigManager.getBoolean(PREF_ENABLED, false)
+                ) {
+                    val reason = chain.args.getOrNull(0) as? Int
+                    if (reason == SHOW_REASON_VOLUME_CHANGED) {
+                        request.handled = true
+                        val stream = request.stream
+                        mainHandler.post {
+                            if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return@post
+                            val app = appContext ?: return@post
+                            postAnimatedVolume(app, stream)
+                        }
+                    }
+                }
+                chain.proceed()
+            }
+            log(module) { "hooked VolumeDialogControllerImpl volume-show dispatch" }
+        }.onFailure {
+            logError(module, "volume controller show hook unavailable: ${it.message}")
         }
     }
 
@@ -2810,26 +2895,21 @@ object VolumeIslandHook : BaseHook() {
             if (stockFieldsFor(controller) == null) {
                 throw NoSuchFieldException("volume panel dialog fields")
             }
-            val showH = runCatching {
-                controller.getMethod("showH", Int::class.java)
-            }.getOrNull()
-            val showVolumePanelH = runCatching {
-                controller.getDeclaredMethod("showVolumePanelH", Int::class.java)
-                    .apply { isAccessible = true }
-            }.getOrNull()
-            buildList {
-                showH?.let { add(it to true) }
-                showVolumePanelH?.let { add(it to (showH == null)) }
-            }.distinct().forEach { (method, mirrorIsland) ->
+            val methods = buildList {
+                runCatching { controller.getMethod("showH", Int::class.java) }
+                    .getOrNull()?.let(::add)
+                runCatching {
+                    controller.getDeclaredMethod("showVolumePanelH", Int::class.java)
+                        .apply { isAccessible = true }
+                }.getOrNull()?.let(::add)
+            }.distinct()
+            methods.forEach { method ->
                 module.profiledHook("VolumeIslandHook", method).intercept { chain ->
                     val result = chain.proceed()
                     chain.thisObject?.let {
                         stockPanelController = WeakReference(it)
                     }
                     applyStockWindowVisibility(chain.thisObject)
-                    if (mirrorIsland) {
-                        mirrorOfficialVolumePanelShow(chain.thisObject)
-                    }
                     result
                 }
             }
@@ -2863,50 +2943,6 @@ object VolumeIslandHook : BaseHook() {
         val window = stockWindowOf(host) ?: return
         val app = appContext ?: return
         if (shouldHideStock(app)) hideStockWindow(window) else restoreHiddenStockWindow(window)
-    }
-
-    /**
-     * The volume island must follow the stock volume bar's own show decisions:
-     * it is summoned from the stock panel's showH path and nowhere else. The
-     * stock panel already evaluated the controller's SHOW_UI request; the flags
-     * below only exclude the control-center variant and a disabled dialog.
-     */
-    private fun mirrorOfficialVolumePanelShow(host: Any?) {
-        if (host == null) return
-        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
-        if (nativeVolumeWindowEnabled()) return
-        val type = host.javaClass
-        val needShow = runCatching {
-            type.getDeclaredField("mNeedShowDialog")
-                .apply { isAccessible = true }
-                .getBoolean(host)
-        }.getOrDefault(true)
-        if (!needShow) return
-        val dialogDisabled = runCatching {
-            type.getDeclaredField("disableVolumeDialog")
-                .apply { isAccessible = true }
-                .getBoolean(host)
-        }.getOrDefault(false)
-        if (dialogDisabled) return
-        val controlCenter = runCatching {
-            type.getDeclaredField("isControlCenterPanel")
-                .apply { isAccessible = true }
-                .getBoolean(host)
-        }.getOrDefault(false)
-        if (controlCenter) return
-        val activeStream = runCatching {
-            type.getDeclaredField("mActiveStream")
-                .apply { isAccessible = true }
-                .getInt(host)
-        }.getOrNull()
-        val stream = activeStream?.takeIf { it in 0..12 }
-            ?: lastStreamType.takeIf { it in 0..12 }
-            ?: AudioManager.STREAM_MUSIC
-        mainHandler.post {
-            if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return@post
-            val app = appContext ?: return@post
-            postAnimatedVolume(app, stream)
-        }
     }
 
     private data class StockFields(
