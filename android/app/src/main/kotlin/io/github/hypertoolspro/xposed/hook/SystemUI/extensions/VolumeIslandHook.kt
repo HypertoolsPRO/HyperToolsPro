@@ -85,6 +85,8 @@ object VolumeIslandHook : BaseHook() {
     private const val ISLAND_TIMEOUT_SECONDS = 7
     private const val RECENT_REFRESH_MS = 6_000L
     private const val MODE_FEEDBACK_DURATION_MS = 2_000L
+    private const val BAR_ANIMATION_FRAME_MS = 16L
+    private const val BAR_ANIMATION_DURATION_MS = 140L
     private const val ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
     private const val ACTION_RINGER_MODE_CHANGED = "android.media.RINGER_MODE_CHANGED"
     private const val ACTION_INTERRUPTION_FILTER_CHANGED = "android.app.action.INTERRUPTION_FILTER_CHANGED"
@@ -136,12 +138,32 @@ object VolumeIslandHook : BaseHook() {
     private var lastPanelStyleForLog: String? = null
     private var selectedPanelPage = 0
     @Volatile private var systemPluginContextRef: Context? = null
+    private var dndOnDrawableRef: Drawable? = null
+    private var dndOffDrawableRef: Drawable? = null
+    private var dndOnFallbackDrawableRef: Drawable? = null
+    private var dndOffFallbackDrawableRef: Drawable? = null
     @Volatile private var modeFeedback: ModeFeedback? = null
     @Volatile private var lastKnownSilentMode: Boolean? = null
     @Volatile private var lastKnownDndMode: Boolean? = null
     private var modeFeedbackToken = 0L
+    private var barAnimationRunnable: Runnable? = null
+    private var barAnimationToken = 0L
+    private var barAnimationTarget = -1
+    private var barAnimationStream = -1
+    private var animatedBarPercent = -1f
+    private var panelCacheKey: PanelCacheKey? = null
+    private var panelCacheViews: RemoteViews? = null
 
     private data class ModeFeedback(val text: String, val color: String)
+    private data class PanelCacheKey(
+        val stream: Int,
+        val page: Int,
+        val panelStyle: String,
+        val panelLayout: String,
+        val barStyle: String,
+        val barPercent: Boolean,
+        val ringerOptions: Boolean,
+    )
 
     private val stockFieldsByClass: MutableMap<Class<*>, StockFields> =
         Collections.synchronizedMap(WeakHashMap())
@@ -491,13 +513,9 @@ object VolumeIslandHook : BaseHook() {
         val dnd = miuiDndMode(app)
             ?: (filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL)
         val sourceContainer = container.getTag(R.id.volume_island_ringer_container) as? View
-        val sourceChanged = sourceContainer?.let {
-            val changed = resizeVolumeIcon(it)
-            ensureIconMarginSync(it)
-            changed
-        } ?: false
-        val cloneChanged = resizeVolumeIcon(container)
-        if (sourceChanged || cloneChanged) requestBigIslandWidthUpdate(container)
+        sourceContainer?.let(::resizeVolumeIcon)
+        resizeVolumeIcon(container)
+        if (sourceContainer != null) syncVolumeIconMargin(sourceContainer, container)
         val sourceImages = ArrayList<ImageView>()
         if (sourceContainer != null) collectImageViews(sourceContainer, sourceImages)
         val targetImages = ArrayList<ImageView>()
@@ -514,28 +532,40 @@ object VolumeIslandHook : BaseHook() {
             ?: targetImages.firstOrNull()
             ?: return
         val systemDrawable = if (dnd) {
-            systemPluginDrawable("lottie_disturb_mode_on", "miui_statusbar_dnd_mode_on")
+            dndOnDrawableRef ?: systemPluginDrawable(
+                "lottie_disturb_mode_on",
+                "miui_statusbar_dnd_mode_on",
+            )?.also { dndOnDrawableRef = it }
         } else {
-            systemPluginDrawable("lottie_disturb_mode_off", "miui_statusbar_dnd_mode_off")
+            dndOffDrawableRef ?: systemPluginDrawable(
+                "lottie_disturb_mode_off",
+                "miui_statusbar_dnd_mode_off",
+            )?.also { dndOffDrawableRef = it }
         }
-        if (systemDrawable != null) {
-            target.imageTintList = null
-            target.colorFilter = null
-            target.imageAlpha = 255
-        } else if (activeSource != null) {
-            target.imageTintList = activeSource.imageTintList
-            target.colorFilter = activeSource.colorFilter
-            target.imageAlpha = activeSource.imageAlpha
-        }
-        val drawable = systemDrawable ?: module.getDrawable(
+        val drawable = systemDrawable ?: run {
             if (dnd) {
-                R.drawable.ic_volume_island_native_dnd
+                dndOnFallbackDrawableRef ?: module.getDrawable(
+                    R.drawable.ic_volume_island_native_dnd,
+                )?.also { dndOnFallbackDrawableRef = it }
             } else {
-                R.drawable.ic_volume_island_native_dnd_off
-            },
-        ) ?: return
-        target.setImageDrawable(drawable)
-        target.invalidate()
+                dndOffFallbackDrawableRef ?: module.getDrawable(
+                    R.drawable.ic_volume_island_native_dnd_off,
+                )?.also { dndOffFallbackDrawableRef = it }
+            }
+        } ?: return
+        if (target.drawable !== drawable) {
+            if (systemDrawable != null) {
+                target.imageTintList = null
+                target.colorFilter = null
+                target.imageAlpha = 255
+            } else if (activeSource != null) {
+                target.imageTintList = activeSource.imageTintList
+                target.colorFilter = activeSource.colorFilter
+                target.imageAlpha = activeSource.imageAlpha
+            }
+            target.setImageDrawable(drawable)
+            target.invalidate()
+        }
     }
 
     private fun systemPluginContext(): Context? {
@@ -636,6 +666,7 @@ object VolumeIslandHook : BaseHook() {
     }
 
     private fun setModeFeedback(feedback: ModeFeedback) {
+        stopBarAnimation()
         modeFeedback = feedback
         val token = ++modeFeedbackToken
         mainHandler.postDelayed({
@@ -738,6 +769,42 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
+    private fun syncVolumeIconMargin(source: View, clone: View) {
+        val width = measureVolumeIconContainer(source)
+        if (width <= 0) return
+        val params = clone.layoutParams as? ViewGroup.MarginLayoutParams
+        if (params != null && params.marginStart != width) {
+            params.marginStart = width
+            clone.layoutParams = params
+        }
+        val previousWidth = source.getTag(R.id.volume_island_icon_target_width) as? Int
+        if (previousWidth != width) {
+            source.setTag(R.id.volume_island_icon_target_width, width)
+            requestBigIslandWidthUpdate(source)
+        }
+    }
+
+    private fun measureVolumeIconContainer(container: View): Int {
+        val context = container.context
+        val fallback = (32f * context.resources.displayMetrics.density).roundToInt()
+        val plugin = systemPluginContext()
+        val flashSize = plugin?.let {
+            val id = it.resources.getIdentifier(
+                "island_flash_icon_size",
+                "dimen",
+                it.packageName,
+            )
+            if (id == 0) fallback else runCatching {
+                it.resources.getDimensionPixelSize(id)
+            }.getOrDefault(fallback)
+        } ?: fallback
+        container.measure(
+            View.MeasureSpec.makeMeasureSpec(flashSize, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(flashSize, View.MeasureSpec.AT_MOST),
+        )
+        return container.measuredWidth
+    }
+
     private fun resizeVolumeIcon(container: View): Boolean {
         val density = container.resources.displayMetrics.density
         val size = (VOLUME_ISLAND_ICON_SIZE_DP * density).roundToInt()
@@ -756,25 +823,6 @@ object VolumeIslandHook : BaseHook() {
         }
         if (changed) container.requestLayout()
         return changed
-    }
-
-    private fun ensureIconMarginSync(source: View) {
-        if (source.getTag(R.id.volume_island_icon_margin_listener) != null) return
-        val listener = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-            val parent = view.parent as? ViewGroup ?: return@OnLayoutChangeListener
-            val clone = findTaggedView(parent, R.id.volume_island_dnd_clone) as? View
-                ?: return@OnLayoutChangeListener
-            if (view.width <= 0) return@OnLayoutChangeListener
-            val params = clone.layoutParams as? ViewGroup.MarginLayoutParams
-                ?: return@OnLayoutChangeListener
-            if (params.marginStart != view.width) {
-                params.marginStart = view.width
-                clone.layoutParams = params
-                requestBigIslandWidthUpdate(view)
-            }
-        }
-        source.addOnLayoutChangeListener(listener)
-        source.setTag(R.id.volume_island_icon_margin_listener, listener)
     }
 
     private fun collectTaggedViews(root: View, tagKey: Int, out: MutableList<View>) {
@@ -1455,7 +1503,7 @@ object VolumeIslandHook : BaseHook() {
             when (intent.action) {
                 ACTION_VOLUME_CHANGED -> {
                     val stream = intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, AudioManager.STREAM_MUSIC)
-                    postVolume(context, stream)
+                    postAnimatedVolume(context, stream)
                 }
                 ACTION_RINGER_MODE_CHANGED,
                 ACTION_INTERRUPTION_FILTER_CHANGED,
@@ -1493,15 +1541,17 @@ object VolumeIslandHook : BaseHook() {
                                 0,
                             )
                         }
-                        postVolume(app, stream, forceRefresh = true)
+                        postAnimatedVolume(app, stream)
                     }
                 }
                 "page" -> {
+                    stopBarAnimation()
                     val page = intent.getIntExtra(EXTRA_PANEL_PAGE, 0).coerceIn(0, 2)
                     selectedPanelPage = page
                     postVolume(app, streamForPage(page), forceRefresh = true)
                 }
                 "ringer" -> {
+                    stopBarAnimation()
                     val notificationManager =
                         app.getSystemService(NotificationManager::class.java)
                     when (intent.getIntExtra(EXTRA_PANEL_RINGER, 0)) {
@@ -1585,7 +1635,103 @@ object VolumeIslandHook : BaseHook() {
         )
     }
 
-    private fun postVolume(context: Context, requestedStream: Int, forceRefresh: Boolean = false) {
+    private fun postAnimatedVolume(context: Context, requestedStream: Int) {
+        val app = context.applicationContext ?: context
+        val audioManager = app.getSystemService(AudioManager::class.java) ?: return
+        val stream = if (requestedStream in 0..12) requestedStream else AudioManager.STREAM_MUSIC
+        val maxVolume = runCatching { audioManager.getStreamMaxVolume(stream) }.getOrDefault(0)
+        val minVolume = runCatching { audioManager.getStreamMinVolume(stream) }.getOrDefault(0)
+        if (maxVolume <= minVolume) return
+        val volume = audioManager.getStreamVolume(stream).coerceIn(minVolume, maxVolume)
+        val target = (((volume - minVolume).toFloat() / (maxVolume - minVolume)) * 100f)
+            .roundToInt().coerceIn(0, 100)
+        val numberStyle = ConfigManager.getBoolean(PREF_NUMBER_STYLE, false)
+        val hideStock = ConfigManager.getBoolean(PREF_HIDE_STOCK, false)
+        val stockLandscape = ConfigManager.getBoolean(PREF_STOCK_LANDSCAPE, false)
+        if (numberStyle || modeFeedback != null || (hideStock && stockLandscape &&
+                app.resources.configuration.orientation ==
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+        ) {
+            stopBarAnimation()
+            postVolume(app, stream, forceRefresh = true)
+            return
+        }
+        if (barAnimationRunnable != null && barAnimationTarget == target &&
+            barAnimationStream == stream
+        ) {
+            return
+        }
+        stopBarAnimation()
+        val now = SystemClock.uptimeMillis()
+        val recent = lastShownAt > 0L &&
+            now - lastShownAt <= ISLAND_TIMEOUT_SECONDS * 1_000L + 1_000L
+        val start = if (recent && stream == lastStreamType && animatedBarPercent >= 0f) {
+            animatedBarPercent
+        } else {
+            target.toFloat()
+        }
+        if (!recent || stream != lastStreamType || start.roundToInt() == target) {
+            animatedBarPercent = target.toFloat()
+            postVolume(app, stream, forceRefresh = true)
+            return
+        }
+        val token = ++barAnimationToken
+        barAnimationTarget = target
+        barAnimationStream = stream
+        var lastFramePercent = start.roundToInt()
+        postVolume(
+            app,
+            stream,
+            forceRefresh = true,
+            barProgressOverride = lastFramePercent,
+            reusePanel = true,
+        )
+        if (barAnimationToken != token) return
+        val startAt = SystemClock.uptimeMillis()
+        val runnable = object : Runnable {
+            override fun run() {
+                if (barAnimationToken != token) return
+                val elapsed = SystemClock.uptimeMillis() - startAt
+                val fraction = (elapsed.toFloat() / BAR_ANIMATION_DURATION_MS).coerceIn(0f, 1f)
+                val eased = fraction * fraction * (3f - 2f * fraction)
+                val current = start + (target - start) * eased
+                animatedBarPercent = current
+                if (fraction >= 1f) {
+                    barAnimationRunnable = null
+                    postVolume(app, stream, forceRefresh = true)
+                    return
+                }
+                val intCurrent = current.roundToInt()
+                if (intCurrent != lastFramePercent) {
+                    lastFramePercent = intCurrent
+                    postVolume(
+                        app,
+                        stream,
+                        forceRefresh = true,
+                        barProgressOverride = intCurrent,
+                        reusePanel = true,
+                    )
+                }
+                mainHandler.postDelayed(this, BAR_ANIMATION_FRAME_MS)
+            }
+        }
+        barAnimationRunnable = runnable
+        mainHandler.postDelayed(runnable, BAR_ANIMATION_FRAME_MS)
+    }
+
+    private fun stopBarAnimation() {
+        barAnimationRunnable?.let { mainHandler.removeCallbacks(it) }
+        barAnimationRunnable = null
+        barAnimationToken++
+    }
+
+    private fun postVolume(
+        context: Context,
+        requestedStream: Int,
+        forceRefresh: Boolean = false,
+        barProgressOverride: Int? = null,
+        reusePanel: Boolean = false,
+    ) {
         val app = context.applicationContext ?: context
         val audioManager = app.getSystemService(AudioManager::class.java) ?: return
         val stream = if (requestedStream in 0..12) requestedStream else AudioManager.STREAM_MUSIC
@@ -1616,6 +1762,10 @@ object VolumeIslandHook : BaseHook() {
         if (!forceRefresh && stream == lastStreamType && percent == lastPercent &&
             now - lastShownAt < 150L
         ) return
+        if (barProgressOverride == null) {
+            if (barAnimationRunnable != null) stopBarAnimation()
+            animatedBarPercent = percent.toFloat()
+        }
 
         val (silent, dnd) = readModeStates(app) ?: return
         updateModeFeedback(app, silent, dnd)
@@ -1646,7 +1796,11 @@ object VolumeIslandHook : BaseHook() {
         }
         // HyperIsland draws the island's bar horizontally (72x24) and only
         // uses moduleBarStyle for the expanded module panel.
-        val barIcon = volumeBarIcon(percent, false)
+        val barIcon = volumeBarIcon(
+            (barProgressOverride ?: percent).coerceIn(0, 100),
+            false,
+            moduleContext,
+        )
         val showPercent = numberStyle
         val priorityValue = ConfigManager.getString(PREF_PRIORITY, "system")
         val priority = when (priorityValue) {
@@ -1664,21 +1818,43 @@ object VolumeIslandHook : BaseHook() {
                 log(module) { "volume panel style read: $panelStyle, modulePanel=$useModulePanel" }
             }
         }
-        val panelViews = if (useModulePanel) {
-            runCatching {
-                buildVolumePanel(
-                    app = app,
-                    moduleContext = moduleContext,
-                    page = selectedPanelPage,
-                    barStyle = barStyle,
-                    barPercent = barPercent,
-                    ringerOptions = ringerOptions,
-                    panelLayout = panelLayout,
-                    panelStyle = panelStyle,
-                    audioManager = audioManager,
-                )
-            }.getOrNull()
+        val currentPanelKey = if (useModulePanel) {
+            PanelCacheKey(
+                stream = stream,
+                page = selectedPanelPage,
+                panelStyle = panelStyle,
+                panelLayout = panelLayout,
+                barStyle = barStyle,
+                barPercent = barPercent,
+                ringerOptions = ringerOptions,
+            )
         } else {
+            null
+        }
+        val panelViews = if (useModulePanel) {
+            if (reusePanel && currentPanelKey == panelCacheKey) {
+                panelCacheViews
+            } else {
+                runCatching {
+                    buildVolumePanel(
+                        app = app,
+                        moduleContext = moduleContext,
+                        page = selectedPanelPage,
+                        barStyle = barStyle,
+                        barPercent = barPercent,
+                        ringerOptions = ringerOptions,
+                        panelLayout = panelLayout,
+                        panelStyle = panelStyle,
+                        audioManager = audioManager,
+                    )
+                }.getOrNull().also { built ->
+                    panelCacheKey = currentPanelKey
+                    panelCacheViews = built
+                }
+            }
+        } else {
+            panelCacheKey = null
+            panelCacheViews = null
             null
         }
 
@@ -1740,40 +1916,59 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
-    private fun volumeBarIcon(percent: Int, vertical: Boolean): Icon {
+    private fun volumeBarIcon(percent: Int, vertical: Boolean, context: Context): Icon {
         val value = percent.coerceIn(0, 100)
-        val key = "$value:$vertical"
+        val dpi = context.resources.displayMetrics.densityDpi
+        val key = "$value:$vertical:$dpi"
         return volumeBarCache.get(key) ?: run {
-            Icon.createWithBitmap(volumeBarBitmap(value, vertical)).also { volumeBarCache.put(key, it) }
+            Icon.createWithBitmap(volumeBarBitmap(value, vertical, context)).also {
+                volumeBarCache.put(key, it)
+            }
         }
     }
 
-    private fun volumeBarBitmap(percent: Int, vertical: Boolean): Bitmap {
+    private fun volumeBarBitmap(percent: Int, vertical: Boolean, context: Context): Bitmap {
         val value = percent.coerceIn(0, 100)
-        val bitmap = if (vertical) {
-            Bitmap.createBitmap(24, 72, Bitmap.Config.ARGB_8888)
-        } else {
-            Bitmap.createBitmap(72, 24, Bitmap.Config.ARGB_8888)
-        }
+        val metrics = context.resources.displayMetrics
+        val density = metrics.density.coerceAtLeast(1f)
+        val widthPx = (if (vertical) 24f else 72f) * density
+        val heightPx = (if (vertical) 72f else 24f) * density
+        val bitmap = Bitmap.createBitmap(
+            widthPx.roundToInt(),
+            heightPx.roundToInt(),
+            Bitmap.Config.ARGB_8888,
+        )
+        bitmap.density = metrics.densityDpi
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = Color.WHITE
         paint.alpha = 88
+        val d = density
         if (vertical) {
-            canvas.drawRoundRect(RectF(8f, 3f, 16f, 69f), 4f, 4f, paint)
-            val height = 66f * value / 100f
+            canvas.drawRoundRect(RectF(8f * d, 3f * d, 16f * d, 69f * d), 4f * d, 4f * d, paint)
+            val height = 66f * d * value / 100f
             if (height > 0f) {
                 paint.alpha = 255
-                val radius = min(4f, height / 2f)
-                canvas.drawRoundRect(RectF(8f, 69f - height, 16f, 69f), radius, radius, paint)
+                val radius = min(4f * d, height / 2f)
+                canvas.drawRoundRect(
+                    RectF(8f * d, 69f * d - height, 16f * d, 69f * d),
+                    radius,
+                    radius,
+                    paint,
+                )
             }
         } else {
-            canvas.drawRoundRect(RectF(3f, 8f, 69f, 16f), 4f, 4f, paint)
-            val width = 66f * value / 100f
+            canvas.drawRoundRect(RectF(3f * d, 8f * d, 69f * d, 16f * d), 4f * d, 4f * d, paint)
+            val width = 66f * d * value / 100f
             if (width > 0f) {
                 paint.alpha = 255
-                val radius = min(4f, width / 2f)
-                canvas.drawRoundRect(RectF(3f, 8f, 3f + width, 16f), radius, radius, paint)
+                val radius = min(4f * d, width / 2f)
+                canvas.drawRoundRect(
+                    RectF(3f * d, 8f * d, 3f * d + width, 16f * d),
+                    radius,
+                    radius,
+                    paint,
+                )
             }
         }
         return bitmap
@@ -1830,7 +2025,7 @@ object VolumeIslandHook : BaseHook() {
             R.id.volume_panel_bar_horizontal,
             if (vertical) View.GONE else View.VISIBLE,
         )
-        val barBitmap = volumeBarBitmap(percent, vertical)
+        val barBitmap = volumeBarBitmap(percent, vertical, moduleContext)
         if (vertical) {
             views.setImageViewBitmap(R.id.volume_panel_bar_vertical, barBitmap)
         } else {
@@ -1901,7 +2096,11 @@ object VolumeIslandHook : BaseHook() {
     private fun cancelIsland() {
         val context = appContext ?: return
         mainHandler.post {
+            stopBarAnimation()
             clearModeFeedback()
+            animatedBarPercent = -1f
+            panelCacheKey = null
+            panelCacheViews = null
             IslandDispatcher.cancel(context, NOTIF_ID)
             lastStreamType = -1
             lastPercent = -1

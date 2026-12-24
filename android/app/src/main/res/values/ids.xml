@@ -3,5 +3,5 @@
     <item name="volume_island_dnd_clone" type="id" />
     <item name="volume_island_dnd_original" type="id" />
     <item name="volume_island_ringer_container" type="id" />
-    <item type="id" name="volume_island_icon_margin_listener" />
+    <item type="id" name="volume_island_icon_target_width" />
 </resources>
