@@ -33,7 +33,6 @@ internal const val KEY_VOLUME_ISLAND_HIDE_NATIVE_SILENT_DND =
     "pref_volume_island_hide_native_silent_dnd"
 internal const val KEY_VOLUME_ISLAND_STOCK_LANDSCAPE = "pref_volume_island_stock_landscape"
 internal const val KEY_VOLUME_ISLAND_PANEL = "pref_volume_island_panel"
-internal const val KEY_VOLUME_ISLAND_PANEL_HOST = "pref_volume_island_panel_host"
 internal const val VOLUME_PANEL_HOST_ISLAND = "island"
 internal const val VOLUME_PANEL_HOST_SYSTEM = "system"
 internal const val KEY_VOLUME_ISLAND_RINGER_OPTIONS = "pref_volume_island_ringer_options"

@@ -34,6 +34,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.AttributeSet
 import android.util.LruCache
 import android.util.TypedValue
@@ -52,7 +53,6 @@ import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.util.Collections
-import java.util.Locale
 import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.min
@@ -92,6 +92,11 @@ object VolumeIslandHook : BaseHook() {
     private const val ACTION_RINGER_MODE_CHANGED = "android.media.RINGER_MODE_CHANGED"
     private const val ACTION_INTERRUPTION_FILTER_CHANGED = "android.app.action.INTERRUPTION_FILTER_CHANGED"
     private const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
+    private const val EXTRA_VOLUME_STREAM_VALUE = "android.media.EXTRA_VOLUME_STREAM_VALUE"
+    private const val ACTION_SILENT_TIMER_OFF =
+        "com.android.settings.silentmode.COUNT_DOWN_TURN_OFF"
+    private const val PREF_SILENT_TIMER_SECONDS = "slient_last_count_down_time"
+    private const val PREF_DND_TIMER_SECONDS = "dnd_last_count_down_time"
     private const val ACTION_CONFIGURATION_CHANGED = "android.intent.action.CONFIGURATION_CHANGED"
     private const val ACTION_PANEL = "io.github.hypertoolspro.action.VOLUME_ISLAND_PANEL"
     private const val EXTRA_PANEL_KIND = "panel_kind"
@@ -220,6 +225,13 @@ object VolumeIslandHook : BaseHook() {
     private var timerTouchWatchdog: Runnable? = null
     private var silentTimerSegment = -1
     private var dndTimerSegment = -1
+    private var silentTimerEndAt = 0L
+    private var dndTimerEndAt = 0L
+    private var silentTimerEndRunnable: Runnable? = null
+    private var dndTimerEndRunnable: Runnable? = null
+    private var silentTimerGeneration = 0L
+    private var dndTimerGeneration = 0L
+    private val lastStreamVolumes = IntArray(13) { -1 }
     private var timerTickerWindow: WeakReference<View>? = null
     private var timerTickerScheduled = false
     private var timerTickerRetries = 0
@@ -363,11 +375,16 @@ object VolumeIslandHook : BaseHook() {
             module.profiledHook("VolumeIslandHook", method).intercept { chain ->
                 val result = chain.proceed()
                 val stream = chain.args.getOrNull(0) as? Int
-                if (stream != null) {
+                if (stream != null && stream in 0..12) {
                     mainHandler.post {
                         val context = appContext
-                        if (context != null && ConfigManager.getBoolean(PREF_ENABLED, false)) {
-                            postVolume(context, stream)
+                        if (context != null) {
+                            val changed = consumeStreamVolumeChange(context, stream)
+                            if (changed &&
+                                ConfigManager.getBoolean(PREF_ENABLED, false)
+                            ) {
+                                postAnimatedVolume(context, stream)
+                            }
                         }
                     }
                 }
@@ -379,9 +396,7 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
-    private fun panelHost(): String =
-        ConfigManager.getString(PREF_PANEL_HOST, PANEL_HOST_ISLAND)
-            .ifBlank { PANEL_HOST_ISLAND }
+    private fun panelHost(): String = PANEL_HOST_ISLAND
 
     private fun islandPanelMode(): Boolean =
         ConfigManager.getBoolean(PREF_ENABLED, false) &&
@@ -1319,6 +1334,15 @@ object VolumeIslandHook : BaseHook() {
         return String.format("#%08X", color)
     }
 
+    private fun pluginLoader(context: Context): ClassLoader? {
+        pluginClassLoader?.let { return it }
+        val loader = runCatching {
+            context.createPackageContext("miui.systemui.plugin", 0).classLoader
+        }.getOrNull() ?: return null
+        pluginClassLoader = loader
+        return loader
+    }
+
     private fun soundModeClass(): Class<*>? {
         return runCatching { Class.forName("android.provider.MiuiSettings\$SoundMode") }.getOrNull()
     }
@@ -1367,6 +1391,18 @@ object VolumeIslandHook : BaseHook() {
     }
 
     private fun setMiuiDndDuration(context: Context, minutes: Int): Boolean {
+        val viaVolumeUtil = runCatching {
+            val loader = pluginLoader(context) ?: return@runCatching false
+            val type = loader.loadClass("com.android.systemui.miui.volume.VolumeUtil")
+            type.getMethod(
+                "setZenModeForDuration",
+                Context::class.java,
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+            ).invoke(null, context, 1, minutes)
+            true
+        }.getOrDefault(false)
+        if (viaVolumeUtil) return true
         return runCatching {
             val type = soundModeClass() ?: return false
             val method = type.getMethod(
@@ -1382,9 +1418,7 @@ object VolumeIslandHook : BaseHook() {
 
     private fun setMiuiSilentDuration(context: Context, minutes: Int): Boolean {
         return runCatching {
-            val loader = pluginClassLoader ?: runCatching {
-                context.createPackageContext("miui.systemui.plugin", 0).classLoader
-            }.getOrNull() ?: return false
+            val loader = pluginLoader(context) ?: return false
             val type = loader.loadClass("com.android.systemui.miui.volume.VolumeUtil")
             type.getMethod("setSystemUICtx", Context::class.java).invoke(null, context)
             val method = type.getMethod(
@@ -1727,6 +1761,155 @@ object VolumeIslandHook : BaseHook() {
         return null
     }
 
+    private fun writeMiuiTimerTotalSeconds(context: Context, dnd: Boolean, seconds: Int) {
+        val viaUtil = runCatching {
+            val loader = pluginLoader(context) ?: return@runCatching false
+            val type = loader.loadClass("com.android.systemui.miui.volume.Util")
+            type.getMethod(
+                "setLastTotalCountDownTime",
+                Context::class.java,
+                Int::class.javaPrimitiveType,
+                Boolean::class.javaPrimitiveType,
+            ).invoke(null, context, seconds, dnd)
+            true
+        }.getOrDefault(false)
+        if (viaUtil) return
+        val key = if (dnd) PREF_DND_TIMER_SECONDS else PREF_SILENT_TIMER_SECONDS
+        runCatching { Settings.System.putInt(context.contentResolver, key, seconds) }
+    }
+
+    private fun readMiuiTimerTotalSeconds(context: Context, dnd: Boolean): Int {
+        val fromPlugin = runCatching {
+            val loader = pluginLoader(context) ?: return@runCatching null
+            val type = loader.loadClass("com.android.systemui.miui.volume.Util")
+            type.getMethod(
+                "getLastTotalCountDownTime",
+                Context::class.java,
+                Boolean::class.javaPrimitiveType,
+            ).invoke(null, context, dnd) as? Int
+        }.getOrNull()
+        if (fromPlugin != null && fromPlugin > 0) return fromPlugin
+        val key = if (dnd) PREF_DND_TIMER_SECONDS else PREF_SILENT_TIMER_SECONDS
+        return runCatching {
+            Settings.System.getInt(context.contentResolver, key, 0)
+        }.getOrDefault(0)
+    }
+
+    private fun clearPanelTimerState(dnd: Boolean) {
+        cancelPanelTimerEndRunnable(dnd)
+        if (dnd) {
+            dndTimerGeneration++
+            dndTimerEndAt = 0L
+            dndTimerSegment = -1
+        } else {
+            silentTimerGeneration++
+            silentTimerEndAt = 0L
+            silentTimerSegment = -1
+            appContext?.let { context ->
+                runCatching {
+                    val loader = pluginLoader(context) ?: return@runCatching
+                    val type = loader.loadClass("com.android.systemui.miui.volume.VolumeUtil")
+                    type.getMethod("stopCountDownSilence", Context::class.java)
+                        .invoke(null, context)
+                }
+            }
+        }
+    }
+
+    private fun cancelPanelTimerEndRunnable(dnd: Boolean) {
+        if (dnd) {
+            dndTimerEndRunnable?.let { mainHandler.removeCallbacks(it) }
+            dndTimerEndRunnable = null
+        } else {
+            silentTimerEndRunnable?.let { mainHandler.removeCallbacks(it) }
+            silentTimerEndRunnable = null
+        }
+    }
+
+    private fun schedulePanelTimerEndRunnable(
+        context: Context,
+        dnd: Boolean,
+        minutes: Int,
+        endAt: Long,
+        generation: Long,
+    ) {
+        cancelPanelTimerEndRunnable(dnd)
+        if (minutes <= 0 || endAt <= 0L) return
+        val runnable = object : Runnable {
+            override fun run() {
+                val currentGeneration = if (dnd) dndTimerGeneration else silentTimerGeneration
+                if (currentGeneration != generation) return
+                if (dnd) {
+                    dndTimerEndAt = 0L
+                    dndTimerSegment = -1
+                    setMiuiDndMode(context, false)
+                } else {
+                    silentTimerEndAt = 0L
+                    silentTimerSegment = -1
+                    setMiuiSilentMode(context, false)
+                }
+                timerTickerWindow?.get()?.let {
+                    scheduleTimerCountdownTicker(it, 0L, restart = true)
+                }
+            }
+        }
+        if (dnd) {
+            dndTimerEndRunnable = runnable
+        } else {
+            silentTimerEndRunnable = runnable
+        }
+        mainHandler.postDelayed(
+            runnable,
+            (endAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L),
+        )
+    }
+
+    private fun applyPanelTimer(context: Context, dnd: Boolean, minutes: Int): Boolean {
+        stopBarAnimation()
+        val seconds = (minutes.coerceAtLeast(0)) * 60
+        writeMiuiTimerTotalSeconds(context, dnd, seconds)
+        val index = PANEL_TIMER_MINUTES.indexOf(minutes)
+        val endAt = if (minutes > 0) {
+            SystemClock.elapsedRealtime() + minutes * 60_000L
+        } else {
+            0L
+        }
+        if (dnd) {
+            dndTimerEndAt = endAt
+            dndTimerSegment = if (minutes > 0 && index >= 1) index else -1
+        } else {
+            silentTimerEndAt = endAt
+            silentTimerSegment = if (minutes > 0 && index >= 1) index else -1
+        }
+        val started = if (dnd) {
+            setMiuiDndDuration(context, minutes)
+        } else {
+            setMiuiSilentDuration(context, minutes)
+        }
+        moduleRef?.let {
+            log(it) {
+                "volume timer dnd=$dnd minutes=$minutes endAt=$endAt started=$started"
+            }
+        }
+        val generation = if (dnd) {
+            dndTimerGeneration++
+            dndTimerGeneration
+        } else {
+            silentTimerGeneration++
+            silentTimerGeneration
+        }
+        schedulePanelTimerEndRunnable(context, dnd, minutes, endAt, generation)
+        return started
+    }
+
+    private fun segmentForTotalSeconds(seconds: Int): Int {
+        if (seconds <= 0) return -1
+        for (index in 1..PANEL_TIMER_MINUTES.lastIndex) {
+            if (PANEL_TIMER_MINUTES[index] * 60 == seconds) return index
+        }
+        return -1
+    }
+
     private fun startPanelTimerTouch(window: View, target: PanelTimerTarget, rawX: Float) {
         stopBarAnimation()
         clearIslandTouch()
@@ -1788,18 +1971,8 @@ object VolumeIslandHook : BaseHook() {
             return
         }
         val minutes = PANEL_TIMER_MINUTES[index]
-        if (dnd) {
-            dndTimerSegment = if (minutes > 0) index else -1
-        } else {
-            silentTimerSegment = if (minutes > 0) index else -1
-        }
         val app = appContext ?: window.context
-        stopBarAnimation()
-        if (dnd) {
-            setMiuiDndDuration(app, minutes)
-        } else {
-            setMiuiSilentDuration(app, minutes)
-        }
+        applyPanelTimer(app, dnd, minutes)
         val stream = lastStreamType.takeIf { it in 0..12 }
             ?: AudioManager.STREAM_MUSIC
         postVolume(app, stream, forceRefresh = true)
@@ -1861,28 +2034,38 @@ object VolumeIslandHook : BaseHook() {
         root.findViewById<View>(ids.tooltipId)?.visibility = View.GONE
     }
 
-    private fun renderPanelTimerActive(
-        root: View,
-        dnd: Boolean,
-        index: Int,
-        countdown: String,
-    ) {
+    private fun positionPanelTimerThumb(track: View, thumb: View, fraction: Float) {
+        val density = track.resources.displayMetrics.density
+        val trackWidth = track.width.takeIf { it > 0 }?.toFloat() ?: (152f * density)
+        val thumbWidth = thumb.width.takeIf { it > 0 } ?: (24f * density).roundToInt()
+        val thumbHeight = thumb.height.takeIf { it > 0 } ?: (24f * density).roundToInt()
+        val params = thumb.layoutParams
+        if (params is ViewGroup.MarginLayoutParams && params.leftMargin != 0) {
+            params.leftMargin = 0
+            thumb.layoutParams = params
+        }
+        thumb.visibility = View.VISIBLE
+        thumb.translationX = trackWidth * fraction.coerceIn(0f, 1f) - thumbWidth / 2f
+        thumb.translationY = thumbHeight / 2f
+    }
+
+    private fun renderPanelTimerActive(root: View, dnd: Boolean, index: Int) {
         val ids = timerViewIds(dnd)
         val track = root.findViewById<View>(ids.trackId) ?: return
         val text = root.findViewById<TextView>(ids.textId) ?: return
-        val fill = root.findViewById<View>(ids.fillId)
         text.visibility = View.VISIBLE
-        text.text = countdown
-        text.setTextColor(if (index >= 3) Color.BLACK else Color.WHITE)
-        if (fill != null && index > 0) {
-            fill.visibility = View.VISIBLE
-            setTimerFillFraction(track, fill, index / (PANEL_TIMER_MINUTES.size - 1).toFloat())
-        } else {
-            fill?.visibility = View.GONE
-        }
+        text.text = timerLabel(root.context, PANEL_TIMER_MINUTES[index])
+        text.setTextColor(Color.WHITE)
+        root.findViewById<View>(ids.fillId)?.visibility = View.GONE
         root.findViewById<View>(ids.ticksId)?.visibility = View.GONE
-        root.findViewById<View>(ids.thumbId)?.visibility = View.GONE
         root.findViewById<View>(ids.tooltipId)?.visibility = View.GONE
+        root.findViewById<ImageView>(ids.thumbId)?.let { thumb ->
+            positionPanelTimerThumb(
+                track,
+                thumb,
+                index / (PANEL_TIMER_MINUTES.size - 1).toFloat(),
+            )
+        }
     }
 
     private fun renderPanelTimerDrag(
@@ -1895,84 +2078,81 @@ object VolumeIslandHook : BaseHook() {
         val ids = timerViewIds(dnd)
         val track = root.findViewById<View>(ids.trackId) ?: return
         val text = root.findViewById<TextView>(ids.textId) ?: return
-        val density = root.resources.displayMetrics.density
-        val trackWidth = track.width.takeIf { it > 0 }?.toFloat()
-            ?: (152f * density)
-        text.visibility = View.INVISIBLE
+        text.visibility = View.VISIBLE
+        text.text = label
         text.setTextColor(Color.WHITE)
-        root.findViewById<View>(ids.ticksId)?.visibility = View.VISIBLE
-        val fill = root.findViewById<View>(ids.fillId)
-        if (fill != null) {
-            fill.visibility = View.VISIBLE
-            setTimerFillFraction(track, fill, index / (PANEL_TIMER_MINUTES.size - 1).toFloat())
-        }
-        val thumb = root.findViewById<ImageView>(ids.thumbId)
-        if (thumb != null) {
-            val thumbWidth = thumb.width.takeIf { it > 0 } ?: (20f * density).roundToInt()
-            val thumbHeight = thumb.height.takeIf { it > 0 } ?: (20f * density).roundToInt()
-            thumb.visibility = View.VISIBLE
-            thumb.translationX = trackWidth * rawFraction - thumbWidth / 2f
-            thumb.translationY = thumbHeight / 2f
-        }
-        val tooltip = root.findViewById<View>(ids.tooltipId)
-        if (tooltip != null) {
-            root.findViewById<TextView>(ids.tooltipTextId)?.text = label
-            tooltip.visibility = View.VISIBLE
-            positionPanelTimerTooltip(root, track, tooltip, index / (PANEL_TIMER_MINUTES.size - 1).toFloat())
+        root.findViewById<View>(ids.fillId)?.visibility = View.GONE
+        root.findViewById<View>(ids.ticksId)?.visibility = View.GONE
+        root.findViewById<View>(ids.tooltipId)?.visibility = View.GONE
+        root.findViewById<ImageView>(ids.thumbId)?.let { thumb ->
+            positionPanelTimerThumb(track, thumb, rawFraction)
         }
     }
 
-    private fun setTimerFillFraction(track: View, fill: View, fraction: Float) {
-        val width = (track.width * fraction.coerceIn(0f, 1f)).roundToInt()
-        val params = fill.layoutParams
-        if (params.width != width) {
-            params.width = width
-            fill.layoutParams = params
-        }
-    }
-
-    private fun positionPanelTimerTooltip(
-        root: View,
-        track: View,
-        tooltip: View,
-        fraction: Float,
-    ) {
-        val density = root.resources.displayMetrics.density
-        val trackWidth = track.width.takeIf { it > 0 } ?: (152f * density).roundToInt()
-        val spec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        tooltip.measure(spec, spec)
-        val width = tooltip.measuredWidth
-        val height = tooltip.measuredHeight
-        val maxX = (trackWidth - width).coerceAtLeast(0).toFloat()
-        tooltip.translationX = (trackWidth * fraction - width / 2f).coerceIn(0f, maxX)
-        tooltip.translationY = -height.toFloat()
-    }
-
-    private fun updatePanelTimerView(root: View, dnd: Boolean, remainMs: Long) {
-        val ids = timerViewIds(dnd)
-        if (root.findViewById<TextView>(ids.textId) == null) return
-        if (remainMs > 0L) {
-            val remainingMinutes = ((remainMs + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
-            var index = if (dnd) dndTimerSegment else silentTimerSegment
-            if (index !in 1..PANEL_TIMER_MINUTES.lastIndex ||
-                PANEL_TIMER_MINUTES[index] < remainingMinutes
-            ) {
-                index = timerSegmentForRemaining(remainMs)
-                if (dnd) {
-                    dndTimerSegment = index
-                } else {
-                    silentTimerSegment = index
-                }
-            }
-            renderPanelTimerActive(root, dnd, index, formatTimerRemaining(remainMs))
+    private fun renderPanelTimerState(root: View, dnd: Boolean, state: TimerUiState) {
+        if (state.active) {
+            renderPanelTimerActive(root, dnd, state.index)
         } else {
-            if (dnd) {
-                dndTimerSegment = -1
-            } else {
-                silentTimerSegment = -1
-            }
             renderPanelTimerIdle(root, dnd)
         }
+    }
+
+    private fun resolveActiveTimerIndex(
+        app: Context,
+        dnd: Boolean,
+        remainMs: Long,
+    ): Int {
+        var index = segmentForTotalSeconds(readMiuiTimerTotalSeconds(app, dnd))
+        if (index !in 1..PANEL_TIMER_MINUTES.lastIndex) {
+            index = timerSegmentForRemaining(remainMs)
+        }
+        if (dnd) {
+            dndTimerSegment = index
+        } else {
+            silentTimerSegment = index
+        }
+        return index
+    }
+
+    private fun resolvePanelTimerState(
+        app: Context,
+        dnd: Boolean,
+        now: Long,
+    ): TimerUiState {
+        val localEnd = if (dnd) dndTimerEndAt else silentTimerEndAt
+        var index = if (dnd) dndTimerSegment else silentTimerSegment
+        if (localEnd > 0L) {
+            if (now < localEnd) {
+                if (index !in 1..PANEL_TIMER_MINUTES.lastIndex) {
+                    index = resolveActiveTimerIndex(app, dnd, localEnd - now)
+                }
+                return TimerUiState(active = true, index = index)
+            }
+            if (dnd) {
+                dndTimerEndAt = 0L
+                dndTimerSegment = -1
+            } else {
+                silentTimerEndAt = 0L
+                silentTimerSegment = -1
+            }
+        }
+        val remainMs = miuiTimerRemainMillis(app, dnd)
+        if (remainMs > 0L) {
+            index = resolveActiveTimerIndex(app, dnd, remainMs)
+            val endAt = now + remainMs
+            if (dnd) {
+                dndTimerEndAt = endAt
+            } else {
+                silentTimerEndAt = endAt
+            }
+            return TimerUiState(active = true, index = index)
+        }
+        if (dnd) {
+            dndTimerSegment = -1
+        } else {
+            silentTimerSegment = -1
+        }
+        return TimerUiState(active = false, index = -1)
     }
 
     private fun refreshVisibleTimerViews(window: View) {
@@ -1982,16 +2162,21 @@ object VolumeIslandHook : BaseHook() {
     private fun refreshVisibleTimerViews(window: View, roots: List<View>) {
         if (roots.isEmpty()) return
         val app = appContext ?: window.context
-        val silentRemainMs = miuiTimerRemainMillis(app, dnd = false)
-        val dndRemainMs = miuiTimerRemainMillis(app, dnd = true)
+        val now = SystemClock.elapsedRealtime()
         val dragging = timerTouchIndex >= 0 && timerTouchWindow?.get() === window
+        val silentState = if (!(dragging && !timerTouchDnd)) {
+            resolvePanelTimerState(app, dnd = false, now)
+        } else {
+            null
+        }
+        val dndState = if (!(dragging && timerTouchDnd)) {
+            resolvePanelTimerState(app, dnd = true, now)
+        } else {
+            null
+        }
         for (root in roots) {
-            if (!(dragging && !timerTouchDnd)) {
-                updatePanelTimerView(root, dnd = false, silentRemainMs)
-            }
-            if (!(dragging && timerTouchDnd)) {
-                updatePanelTimerView(root, dnd = true, dndRemainMs)
-            }
+            silentState?.let { renderPanelTimerState(root, dnd = false, it) }
+            dndState?.let { renderPanelTimerState(root, dnd = true, it) }
         }
     }
 
@@ -2046,11 +2231,18 @@ object VolumeIslandHook : BaseHook() {
     }
 
     private fun miuiTimerRemainMillis(context: Context, dnd: Boolean): Long {
-        val loader = pluginClassLoader ?: runCatching {
-            context.createPackageContext("miui.systemui.plugin", 0).classLoader.also {
-                pluginClassLoader = it
-            }
-        }.getOrNull() ?: return 0L
+        if (!dnd) {
+            val direct = runCatching {
+                val end = Settings.Secure.getLong(
+                    context.contentResolver,
+                    "remain_time",
+                    0L,
+                )
+                (end - System.currentTimeMillis()).coerceAtLeast(0L)
+            }.getOrDefault(0L)
+            if (direct > 0L) return direct
+        }
+        val loader = pluginLoader(context) ?: return 0L
         val volumeUtil = runCatching {
             loader.loadClass("com.android.systemui.miui.volume.VolumeUtil")
         }.getOrNull() ?: return 0L
@@ -2067,14 +2259,6 @@ object VolumeIslandHook : BaseHook() {
             if (PANEL_TIMER_MINUTES[index] >= minutes) return index
         }
         return PANEL_TIMER_MINUTES.lastIndex
-    }
-
-    private fun formatTimerRemaining(remainMs: Long): String {
-        val seconds = ((remainMs + 999L) / 1_000L).coerceAtLeast(0L)
-        val hours = seconds / 3600L
-        val minutes = (seconds % 3600L) / 60L
-        val secs = seconds % 60L
-        return String.format(Locale.US, "%d:%02d:%02d", hours, minutes, secs)
     }
 
     private fun panelTimerHint(): String {
@@ -2204,7 +2388,7 @@ object VolumeIslandHook : BaseHook() {
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    finishPanelTimerTouch(window, applyFinal = false)
+                    finishPanelTimerTouch(window, applyFinal = true)
                     return true
                 }
                 MotionEvent.ACTION_DOWN -> {
@@ -2314,6 +2498,11 @@ object VolumeIslandHook : BaseHook() {
         val thumbId: Int,
         val tooltipId: Int,
         val tooltipTextId: Int,
+    )
+
+    private data class TimerUiState(
+        val active: Boolean,
+        val index: Int,
     )
 
     private fun findIslandTapTarget(window: View, rawX: Float, rawY: Float): IslandTapTarget? {
@@ -2459,6 +2648,7 @@ object VolumeIslandHook : BaseHook() {
                     ?: audio?.let { it.ringerMode != AudioManager.RINGER_MODE_NORMAL }
                     ?: return
                 val nextSilent = !silent
+                if (!nextSilent) clearPanelTimerState(dnd = false)
                 if (!setMiuiSilentMode(app, nextSilent)) {
                     audio?.let {
                         runCatching {
@@ -2482,6 +2672,7 @@ object VolumeIslandHook : BaseHook() {
                 val dnd = miuiDndMode(app)
                     ?: (filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL)
                 val nextDnd = !dnd
+                if (!nextDnd) clearPanelTimerState(dnd = true)
                 if (!setMiuiDndMode(app, nextDnd)) {
                     notificationManager?.let { manager ->
                         runCatching {
@@ -2869,12 +3060,44 @@ object VolumeIslandHook : BaseHook() {
         if (shouldHideStock(app)) hideStockWindow(window) else restoreHiddenStockWindow(window)
     }
 
+    private fun initializeStreamVolumeBaseline(context: Context) {
+        val audioManager = runCatching {
+            context.getSystemService(AudioManager::class.java)
+        }.getOrNull() ?: return
+        for (stream in 0..12) {
+            lastStreamVolumes[stream] = runCatching {
+                audioManager.getStreamVolume(stream)
+            }.getOrDefault(-1)
+        }
+    }
+
+    private fun consumeStreamVolumeChange(
+        context: Context,
+        stream: Int,
+        reportedVolume: Int = -1,
+    ): Boolean {
+        if (stream !in 0..12) return false
+        val volume = if (reportedVolume >= 0) {
+            reportedVolume
+        } else {
+            val audioManager = runCatching {
+                context.getSystemService(AudioManager::class.java)
+            }.getOrNull() ?: return true
+            runCatching { audioManager.getStreamVolume(stream) }.getOrNull() ?: return true
+        }
+        val previous = lastStreamVolumes[stream]
+        val changed = previous < 0 || previous != volume
+        lastStreamVolumes[stream] = volume
+        return changed
+    }
+
     private fun initialize(context: Context, module: XposedModule) {
         synchronized(this) {
             if (registered) return
             val app = context.applicationContext ?: context
             appContext = app
             moduleRef = module
+            initializeStreamVolumeBaseline(app)
             IslandDispatcher.register(app, module)
             val filter = IntentFilter().apply {
                 addAction(ACTION_VOLUME_CHANGED)
@@ -2945,15 +3168,24 @@ object VolumeIslandHook : BaseHook() {
 
     private val volumeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
+            val enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
             when (intent.action) {
                 ACTION_VOLUME_CHANGED -> {
                     val stream = intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, AudioManager.STREAM_MUSIC)
+                    val reportedVolume = intent.getIntExtra(EXTRA_VOLUME_STREAM_VALUE, -1)
+                    val changed = consumeStreamVolumeChange(context, stream, reportedVolume)
+                    if (!enabled || !changed) return
+                    // Active-stream changes (media -> call -> media) can emit a
+                    // volume notification even though that stream's level did
+                    // not change. Do not pop the volume island for those scene
+                    // switches; real volume-key changes still differ from the
+                    // remembered per-stream level.
                     postAnimatedVolume(context, stream)
                 }
                 ACTION_RINGER_MODE_CHANGED,
                 ACTION_INTERRUPTION_FILTER_CHANGED,
                 -> {
+                    if (!enabled) return
                     val app = context.applicationContext ?: context
                     readModeStates(app)?.let { (silent, dnd) ->
                         updateModeFeedback(app, silent, dnd)
@@ -3002,6 +3234,7 @@ object VolumeIslandHook : BaseHook() {
                     stopBarAnimation()
                     val silent = readModeStates(app)?.first
                         ?: (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL)
+                    if (silent) clearPanelTimerState(dnd = false)
                     if (!setMiuiSilentMode(app, !silent)) {
                         runCatching {
                             audioManager.setRingerMode(
@@ -3020,6 +3253,7 @@ object VolumeIslandHook : BaseHook() {
                 "toggle_dnd" -> {
                     stopBarAnimation()
                     val dnd = readModeStates(app)?.second ?: false
+                    if (dnd) clearPanelTimerState(dnd = true)
                     if (!setMiuiDndMode(app, !dnd)) {
                         val notificationManager =
                             app.getSystemService(NotificationManager::class.java)
@@ -3038,23 +3272,10 @@ object VolumeIslandHook : BaseHook() {
                     postVolume(app, stream, forceRefresh = true)
                 }
                 "timer" -> {
-                    stopBarAnimation()
                     val minutes = intent.getIntExtra(EXTRA_PANEL_TIMER_MINUTES, -1)
                     if (minutes >= 0) {
                         val dnd = intent.getBooleanExtra(EXTRA_PANEL_TIMER_DND, false)
-                        val segment = PANEL_TIMER_MINUTES.indexOf(minutes)
-                        if (segment >= 0) {
-                            if (dnd) {
-                                dndTimerSegment = if (minutes > 0) segment else -1
-                            } else {
-                                silentTimerSegment = if (minutes > 0) segment else -1
-                            }
-                        }
-                        if (dnd) {
-                            setMiuiDndDuration(app, minutes)
-                        } else {
-                            setMiuiSilentDuration(app, minutes)
-                        }
+                        applyPanelTimer(app, dnd, minutes)
                         val stream = lastStreamType.takeIf { it in 0..12 }
                             ?: AudioManager.STREAM_MUSIC
                         postVolume(app, stream, forceRefresh = true)
@@ -3601,6 +3822,7 @@ object VolumeIslandHook : BaseHook() {
                     ),
                 )
             }
+            applyPanelTimerRemoteState(views, moduleContext)
         }
         val panelHeightPx = (
             (if (ringerOptions) 344f else 208f) *
@@ -3612,6 +3834,42 @@ object VolumeIslandHook : BaseHook() {
             TypedValue.COMPLEX_UNIT_PX,
         )
         return views
+    }
+
+    private fun applyPanelTimerRemoteState(views: RemoteViews, context: Context) {
+        val now = SystemClock.elapsedRealtime()
+        val hint = runCatching {
+            context.getString(R.string.volume_panel_timer_hint)
+        }.getOrDefault("Slide to set timer")
+        for (dnd in booleanArrayOf(false, true)) {
+            val ids = timerViewIds(dnd)
+            val endAt = if (dnd) dndTimerEndAt else silentTimerEndAt
+            val rawIndex = if (dnd) dndTimerSegment else silentTimerSegment
+            val active = endAt > now && rawIndex in 1..PANEL_TIMER_MINUTES.lastIndex
+            views.setTextViewText(ids.textId, if (active) {
+                timerLabel(context, PANEL_TIMER_MINUTES[rawIndex])
+            } else {
+                hint
+            })
+            views.setTextColor(ids.textId, Color.WHITE)
+            views.setViewVisibility(ids.fillId, View.GONE)
+            views.setViewVisibility(ids.ticksId, View.GONE)
+            views.setViewVisibility(ids.tooltipId, View.GONE)
+            if (active) {
+                val marginDp = (
+                    rawIndex / (PANEL_TIMER_MINUTES.size - 1).toFloat() * 152f - 12f
+                    ).coerceAtLeast(0f)
+                views.setViewVisibility(ids.thumbId, View.VISIBLE)
+                views.setViewLayoutMargin(
+                    ids.thumbId,
+                    RemoteViews.MARGIN_LEFT,
+                    marginDp,
+                    TypedValue.COMPLEX_UNIT_DIP,
+                )
+            } else {
+                views.setViewVisibility(ids.thumbId, View.GONE)
+            }
+        }
     }
 
     private fun cancelPanelTimerTouch() {

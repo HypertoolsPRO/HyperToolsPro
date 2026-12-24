@@ -397,10 +397,6 @@
     <string name="volume_island_hide_native_silent_dnd_summary">隐藏系统自带的静音和勿扰超级岛，避免与音量岛重复显示</string>
     <string name="volume_island_stock_landscape">横屏恢复系统样式</string>
     <string name="volume_island_panel">展开态音量面板</string>
-    <string name="volume_island_panel_host">展开面板容器</string>
-    <string name="volume_island_panel_host_summary">岛内：展开岛缩到卡片大小并居中，去掉 focus 黑底；系统窗口：点击后强制展开系统原生音量面板（兼容性风险较高）。</string>
-    <string name="volume_island_panel_host_island">岛内展开（去掉黑底）</string>
-    <string name="volume_island_panel_host_system">系统原生面板窗口</string>
     <string name="volume_island_ringer_options">显示静音勿扰选项</string>
     <string name="volume_island_summary">音量调节上岛</string>
     <string name="volume_island_ringing">响铃</string>

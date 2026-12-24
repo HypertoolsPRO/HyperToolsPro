@@ -46,11 +46,6 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
         false,
     )
     val panel = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_PANEL, false)
-    val panelHost = rememberStringPreference(
-        prefs,
-        KEY_VOLUME_ISLAND_PANEL_HOST,
-        VOLUME_PANEL_HOST_ISLAND,
-    )
     val ringerOptions = rememberBooleanPreference(
         prefs,
         KEY_VOLUME_ISLAND_RINGER_OPTIONS,
@@ -181,36 +176,14 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
                         prefs.putBoolean(KEY_VOLUME_ISLAND_PANEL, value)
                     }
                     if (panel.value) {
-                        PreferenceDropdown(
-                            title = stringResource(R.string.volume_island_panel_host),
-                            summary = stringResource(R.string.volume_island_panel_host_summary),
+                        PreferenceSwitch(
+                            title = stringResource(R.string.volume_island_ringer_options),
+                            summary = null,
                             icon = null,
-                            items = listOf(
-                                stringResource(R.string.volume_island_panel_host_island),
-                                stringResource(R.string.volume_island_panel_host_system),
-                            ),
-                            selectedIndex = if (panelHost.value == VOLUME_PANEL_HOST_SYSTEM) 1 else 0,
-                            onSelectedIndexChange = { index ->
-                                val value = if (index == 1) {
-                                    VOLUME_PANEL_HOST_SYSTEM
-                                } else {
-                                    VOLUME_PANEL_HOST_ISLAND
-                                }
-                                panelHost.value = value
-                                prefs.putString(KEY_VOLUME_ISLAND_PANEL_HOST, value)
-                                show(restartRequired)
-                            },
-                        )
-                        if (panelHost.value != VOLUME_PANEL_HOST_SYSTEM) {
-                            PreferenceSwitch(
-                                title = stringResource(R.string.volume_island_ringer_options),
-                                summary = null,
-                                icon = null,
-                                checked = ringerOptions.value,
-                            ) { value ->
-                                ringerOptions.value = value
-                                prefs.putBoolean(KEY_VOLUME_ISLAND_RINGER_OPTIONS, value)
-                            }
+                            checked = ringerOptions.value,
+                        ) { value ->
+                            ringerOptions.value = value
+                            prefs.putBoolean(KEY_VOLUME_ISLAND_RINGER_OPTIONS, value)
                         }
                     }
                 }
