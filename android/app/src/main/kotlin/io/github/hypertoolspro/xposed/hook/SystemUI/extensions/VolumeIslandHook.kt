@@ -66,7 +66,7 @@ object VolumeIslandHook : BaseHook() {
     private const val PREF_BAR_PERCENT = "pref_volume_island_bar_percent"
     private const val PREF_RINGER_OPTIONS = "pref_volume_island_ringer_options"
     private const val NOTIF_ID = 0x564F4C55
-    private const val ISLAND_TIMEOUT_SECONDS = 3
+    private const val ISLAND_TIMEOUT_SECONDS = 7
     private const val RECENT_REFRESH_MS = 6_000L
     private const val ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
     private const val ACTION_RINGER_MODE_CHANGED = "android.media.RINGER_MODE_CHANGED"
@@ -83,7 +83,6 @@ object VolumeIslandHook : BaseHook() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val volumeBarCache = LruCache<String, Icon>(48)
-    private val percentBadgeCache = LruCache<Int, Icon>(24)
 
     @Volatile private var moduleRef: XposedModule? = null
     @Volatile private var appContext: Context? = null
@@ -583,9 +582,10 @@ object VolumeIslandHook : BaseHook() {
                 else -> R.drawable.ic_volume_island_silent
             },
         )
-        val barIcon = volumeBarIcon(percent, barStyle == "vertical")
-        val mainIcon = if (smallOutline) percentBadgeIcon(percent) else ringerIcon
-        val showPercent = numberStyle || (barStyle == "vertical" && barPercent)
+        // HyperIsland draws the island's bar horizontally (72x24) and only
+        // uses moduleBarStyle for the expanded module panel.
+        val barIcon = volumeBarIcon(percent, false)
+        val showPercent = numberStyle
         val priorityValue = ConfigManager.getString(PREF_PRIORITY, "system")
         val priority = when (priorityValue) {
             "low" -> 0
@@ -626,9 +626,13 @@ object VolumeIslandHook : BaseHook() {
                 IslandRequest(
                     title = stateLabel,
                     content = if (showPercent) percentText else "",
-                    icon = mainIcon,
+                    // HyperIsland's island uses the ringer/status icon on the
+                    // left, the state text, and the bar on the right. The
+                    // expanded panel is a separate RemoteViews slot.
+                    icon = ringerIcon,
                     focusIcon = ringerIcon,
-                    bigIslandLeftImage = if (numberStyle) null else barIcon,
+                    bigIslandRightImage = if (numberStyle) null else barIcon,
+                    smallIslandProgressPercent = if (smallOutline) percent else null,
                     notifId = NOTIF_ID,
                     timeoutSecs = if (useModulePanel) 5 else ISLAND_TIMEOUT_SECONDS,
                     islandPriority = priority,
@@ -822,21 +826,6 @@ object VolumeIslandHook : BaseHook() {
         val panelHeight = (340f * moduleContext.resources.displayMetrics.density).roundToInt()
         views.setViewLayoutHeight(R.id.volume_panel_root, panelHeight.toFloat(), TypedValue.COMPLEX_UNIT_PX)
         return views
-    }
-
-    private fun percentBadgeIcon(percent: Int): Icon {
-        val value = percent.coerceIn(0, 100)
-        return percentBadgeCache.get(value) ?: run {
-            val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            paint.color = Color.WHITE
-            paint.textAlign = Paint.Align.CENTER
-            paint.textSize = 18f
-            paint.isFakeBoldText = true
-            canvas.drawText("$value%", 24f, 31f, paint)
-            Icon.createWithBitmap(bitmap).also { percentBadgeCache.put(value, it) }
-        }
     }
 
     private fun cancelIsland() {

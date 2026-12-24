@@ -142,7 +142,18 @@ internal object IslandDispatcherNotifier {
 
             // 小岛 + 大岛（islandEnabled=false 时不构建，param_island 自然不存在）
             if (request.islandEnabled) {
-                islandBuilder.setSmallIsland("key_island_icon")
+                val smallIslandProgress = request.smallIslandProgressPercent
+                if (smallIslandProgress != null) {
+                    islandBuilder.setSmallIslandCircularProgress(
+                        pictureKey = "key_island_icon",
+                        progress = smallIslandProgress,
+                        color = "#FFFFFFFF",
+                        colorUnReach = "#44FFFFFF",
+                        isCCW = false,
+                    )
+                } else {
+                    islandBuilder.setSmallIsland("key_island_icon")
+                }
                 val bigIslandLeft = if (request.showIslandIcon) {
                     ImageTextInfoLeft(
                         type = 1,

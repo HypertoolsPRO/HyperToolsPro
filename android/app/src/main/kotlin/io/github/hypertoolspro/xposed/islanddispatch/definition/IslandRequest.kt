@@ -66,6 +66,8 @@ data class IslandRequest(
     val bigIslandLeftImage: Icon? = null,
     /** A picture with its original aspect ratio alongside the expanded island's right text. */
     val bigIslandRightImage: Icon? = null,
+    /** HyperIsland small-island circular progress percentage. */
+    val smallIslandProgressPercent: Int? = null,
 ) {
     fun toBundle(): Bundle = Bundle().apply {
         putString(KEY_TITLE, title)
@@ -76,6 +78,7 @@ data class IslandRequest(
         putParcelable(KEY_AOD_ICON, aodIcon)
         putParcelable(KEY_BIG_ISLAND_LEFT_IMAGE, bigIslandLeftImage)
         putParcelable(KEY_BIG_ISLAND_RIGHT_IMAGE, bigIslandRightImage)
+        putInt(KEY_SMALL_ISLAND_PROGRESS, smallIslandProgressPercent ?: -1)
         putInt(KEY_NOTIF_ID, notifId)
         putInt(KEY_TIMEOUT, timeoutSecs)
         putInt(KEY_ISLAND_PRIORITY, islandPriority)
@@ -130,6 +133,7 @@ data class IslandRequest(
         private const val KEY_AOD_ICON = "aodIcon"
         private const val KEY_BIG_ISLAND_LEFT_IMAGE = "bigIslandLeftImage"
         private const val KEY_BIG_ISLAND_RIGHT_IMAGE = "bigIslandRightImage"
+        private const val KEY_SMALL_ISLAND_PROGRESS = "smallIslandProgressPercent"
         private const val KEY_NOTIF_ID = "notifId"
         private const val KEY_TIMEOUT = "timeoutSecs"
         private const val KEY_ISLAND_PRIORITY = "islandPriority"
@@ -184,6 +188,8 @@ data class IslandRequest(
             aodIcon = iconFromBundle(b, KEY_AOD_ICON),
             bigIslandLeftImage = iconFromBundle(b, KEY_BIG_ISLAND_LEFT_IMAGE),
             bigIslandRightImage = iconFromBundle(b, KEY_BIG_ISLAND_RIGHT_IMAGE),
+            smallIslandProgressPercent = b.getInt(KEY_SMALL_ISLAND_PROGRESS, -1)
+                .takeIf { it in 0..100 },
             notifId = b.getInt(KEY_NOTIF_ID, IslandDispatchContract.NOTIF_ID),
             timeoutSecs = b.getInt(KEY_TIMEOUT, 5),
             islandPriority = b.getInt(KEY_ISLAND_PRIORITY, 2),
