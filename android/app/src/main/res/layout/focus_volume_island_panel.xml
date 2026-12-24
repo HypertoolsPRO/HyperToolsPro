@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- RemoteViews notification inflater only allows whitelisted view classes; do not use android.view.View here. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/volume_panel_root"
     android:layout_width="match_parent"
@@ -34,7 +35,7 @@
             android:layout_weight="1"
             android:background="@drawable/volume_panel_track">
 
-            <View
+            <ImageView
                 android:id="@+id/volume_panel_fill_media"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -55,27 +56,27 @@
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:orientation="vertical">
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_media_0"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_media_1"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_media_2"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_media_3"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_media_4"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
@@ -91,7 +92,7 @@
             android:layout_weight="1"
             android:background="@drawable/volume_panel_track">
 
-            <View
+            <ImageView
                 android:id="@+id/volume_panel_fill_ring"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -112,27 +113,27 @@
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:orientation="vertical">
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_ring_0"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_ring_1"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_ring_2"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_ring_3"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_ring_4"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
@@ -148,7 +149,7 @@
             android:layout_weight="1"
             android:background="@drawable/volume_panel_track">
 
-            <View
+            <ImageView
                 android:id="@+id/volume_panel_fill_alarm"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -169,27 +170,27 @@
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:orientation="vertical">
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_alarm_0"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_alarm_1"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_alarm_2"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_alarm_3"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
                                     android:layout_weight="1" />
-                                <View
+                                <ImageView
                                     android:id="@+id/volume_panel_band_alarm_4"
                                     android:layout_width="match_parent"
                                     android:layout_height="0dp"
@@ -257,27 +258,27 @@
                                                 android:layout_width="match_parent"
                                                 android:layout_height="match_parent"
                                                 android:orientation="horizontal">
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_silent_timer_band_0"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_silent_timer_band_1"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_silent_timer_band_2"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_silent_timer_band_3"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_silent_timer_band_4"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
@@ -338,27 +339,27 @@
                                                 android:layout_width="match_parent"
                                                 android:layout_height="match_parent"
                                                 android:orientation="horizontal">
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_dnd_timer_band_0"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_dnd_timer_band_1"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_dnd_timer_band_2"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_dnd_timer_band_3"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                                    <View
+                                                    <ImageView
                                                         android:id="@+id/volume_panel_dnd_timer_band_4"
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
