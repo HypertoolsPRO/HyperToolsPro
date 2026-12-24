@@ -46,11 +46,6 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
         false,
     )
     val panel = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_PANEL, false)
-    val panelStyle = rememberStringPreference(
-        prefs,
-        KEY_VOLUME_ISLAND_PANEL_STYLE,
-        VOLUME_PANEL_STYLE_MODULE,
-    )
     val ringerOptions = rememberBooleanPreference(
         prefs,
         KEY_VOLUME_ISLAND_RINGER_OPTIONS,
@@ -69,11 +64,6 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
         stringResource(R.string.island_priority_high),
         stringResource(R.string.island_priority_top),
         stringResource(R.string.island_priority_volume_max),
-    )
-    val panelStyleValues = listOf(VOLUME_PANEL_STYLE_MODULE, VOLUME_PANEL_STYLE_SYSTEM)
-    val panelStyleLabels = listOf(
-        stringResource(R.string.volume_module_style),
-        stringResource(R.string.volume_module_system_style),
     )
 
     fun show(message: String) {
@@ -186,32 +176,14 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
                         prefs.putBoolean(KEY_VOLUME_ISLAND_PANEL, value)
                     }
                     if (panel.value) {
-                        PreferenceDropdown(
-                            title = stringResource(R.string.volume_module_panel_style),
+                        PreferenceSwitch(
+                            title = stringResource(R.string.volume_island_ringer_options),
                             summary = null,
                             icon = null,
-                            items = panelStyleLabels,
-                            selectedIndex = panelStyleValues
-                                .indexOf(panelStyle.value)
-                                .coerceAtLeast(0),
-                            onSelectedIndexChange = { index ->
-                                val value = panelStyleValues.getOrElse(index) {
-                                    VOLUME_PANEL_STYLE_MODULE
-                                }
-                                panelStyle.value = value
-                                prefs.putString(KEY_VOLUME_ISLAND_PANEL_STYLE, value)
-                            },
-                        )
-                        if (panelStyle.value == VOLUME_PANEL_STYLE_MODULE) {
-                            PreferenceSwitch(
-                                title = stringResource(R.string.volume_island_ringer_options),
-                                summary = null,
-                                icon = null,
-                                checked = ringerOptions.value,
-                            ) { value ->
-                                ringerOptions.value = value
-                                prefs.putBoolean(KEY_VOLUME_ISLAND_RINGER_OPTIONS, value)
-                            }
+                            checked = ringerOptions.value,
+                        ) { value ->
+                            ringerOptions.value = value
+                            prefs.putBoolean(KEY_VOLUME_ISLAND_RINGER_OPTIONS, value)
                         }
                     }
                 }

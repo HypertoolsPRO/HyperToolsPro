@@ -74,10 +74,6 @@ object VolumeIslandHook : BaseHook() {
     private const val PREF_HIDE_STOCK = "pref_volume_island_hide_stock"
     private const val PREF_STOCK_LANDSCAPE = "pref_volume_island_stock_landscape"
     private const val PREF_PANEL = "pref_volume_island_panel"
-    private const val PREF_PANEL_STYLE = "pref_volume_island_panel_style"
-    private const val PREF_PANEL_LAYOUT = "pref_volume_island_panel_layout"
-    private const val PREF_BAR_STYLE = "pref_volume_island_bar_style"
-    private const val PREF_BAR_PERCENT = "pref_volume_island_bar_percent"
     private const val PREF_RINGER_OPTIONS = "pref_volume_island_ringer_options"
     private const val PREF_HIDE_NATIVE_SILENT_DND =
         "pref_volume_island_hide_native_silent_dnd"
@@ -95,9 +91,6 @@ object VolumeIslandHook : BaseHook() {
     private const val ACTION_PANEL = "io.github.hypertoolspro.action.VOLUME_ISLAND_PANEL"
     private const val EXTRA_PANEL_KIND = "panel_kind"
     private const val EXTRA_PANEL_STREAM = "panel_stream"
-    private const val EXTRA_PANEL_DELTA = "panel_delta"
-    private const val EXTRA_PANEL_PAGE = "panel_page"
-    private const val EXTRA_PANEL_RINGER = "panel_ringer"
     private const val EXTRA_PANEL_SET = "panel_set"
     private const val EXTRA_PANEL_TIMER_DND = "panel_timer_dnd"
     private const val EXTRA_PANEL_TIMER_MINUTES = "panel_timer_minutes"
@@ -138,8 +131,6 @@ object VolumeIslandHook : BaseHook() {
     private var lastStreamType = -1
     private var lastPercent = -1
     private var lastShownAt = 0L
-    private var lastPanelStyleForLog: String? = null
-    private var selectedPanelPage = 0
     @Volatile private var systemPluginContextRef: Context? = null
     private var dndOnDrawableRef: Drawable? = null
     private var dndOffDrawableRef: Drawable? = null
@@ -233,10 +224,12 @@ object VolumeIslandHook : BaseHook() {
         listOf(
             PREF_ENABLED,
             PREF_PRIORITY,
+            PREF_NUMBER_STYLE,
+            PREF_SMALL_OUTLINE,
             PREF_HIDE_STOCK,
             PREF_STOCK_LANDSCAPE,
             PREF_PANEL,
-            PREF_PANEL_STYLE,
+            PREF_RINGER_OPTIONS,
         ).forEach { key ->
             ConfigManager.addChangeListener(key) { onConfigChanged() }
         }
@@ -1055,10 +1048,32 @@ object VolumeIslandHook : BaseHook() {
     private fun panelColumnForStream(stream: Int): PanelColumn? =
         panelColumns.firstOrNull { it.stream == stream }
 
+    private fun isPanelInExpandedIsland(window: View, panelRoot: View): Boolean {
+        val expanded = runCatching {
+            window.javaClass.getMethod("getCurrentExpandedState").invoke(window)
+        }.getOrNull() as? View ?: return false
+        if (!expanded.isShown) return false
+        val state = runCatching {
+            expanded.javaClass.getMethod("getState").invoke(expanded)
+        }.getOrNull() ?: return false
+        if (state.javaClass.simpleName != "Expanded") return false
+        var parent = panelRoot.parent
+        while (parent != null) {
+            if (parent === expanded) return true
+            parent = parent.parent
+        }
+        return false
+    }
+
     private fun acceptPanelColumnTouch(window: View, rawX: Float, rawY: Float): PanelColumn? {
         if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return null
         val root = window.findViewById<View>(R.id.volume_panel_root) ?: return null
         if (!root.isShown) return null
+        if (!isPanelInExpandedIsland(window, root)) return null
+        val packageName = runCatching {
+            root.resources.getResourcePackageName(R.id.volume_panel_root)
+        }.getOrNull()
+        if (packageName != null && packageName != MODULE_PACKAGE) return null
         for (column in panelColumns) {
             val columnView = root.findViewById<View>(column.columnId) ?: continue
             if (columnView.isShown && isPointInside(columnView, rawX, rawY)) {
@@ -1593,12 +1608,6 @@ object VolumeIslandHook : BaseHook() {
     private fun shouldHideStock(app: Context): Boolean {
         if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return false
         if (!ConfigManager.getBoolean(PREF_HIDE_STOCK, false)) return false
-        // A system-style panel intentionally uses the native system window.
-        if (ConfigManager.getBoolean(PREF_PANEL, false) &&
-            ConfigManager.getString(PREF_PANEL_STYLE, "module") != "module"
-        ) {
-            return false
-        }
         val landscape = app.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         return !(ConfigManager.getBoolean(PREF_STOCK_LANDSCAPE, false) && landscape)
     }
@@ -1684,7 +1693,15 @@ object VolumeIslandHook : BaseHook() {
                 lastKnownDndMode = null
                 cancelIsland()
             } else {
-                appContext?.let { syncModeFeedbackBaseline(it) }
+                appContext?.let { app ->
+                    syncModeFeedbackBaseline(app)
+                    val stream = lastStreamType
+                    if (stream in 0..12 &&
+                        SystemClock.uptimeMillis() - lastShownAt <= RECENT_REFRESH_MS
+                    ) {
+                        postVolume(app, stream, forceRefresh = true)
+                    }
+                }
             }
             updateStockWindowVisibility()
         }
@@ -1740,26 +1757,6 @@ object VolumeIslandHook : BaseHook() {
                         }
                     }
                 }
-                "adjust" -> {
-                    val stream = intent.getIntExtra(EXTRA_PANEL_STREAM, AudioManager.STREAM_MUSIC)
-                    val delta = intent.getIntExtra(EXTRA_PANEL_DELTA, 0)
-                    if (delta != 0) {
-                        runCatching {
-                            audioManager.adjustStreamVolume(
-                                stream,
-                                if (delta > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
-                                0,
-                            )
-                        }
-                        postAnimatedVolume(app, stream)
-                    }
-                }
-                "page" -> {
-                    stopBarAnimation()
-                    val page = intent.getIntExtra(EXTRA_PANEL_PAGE, 0).coerceIn(0, 2)
-                    selectedPanelPage = page
-                    postVolume(app, streamForPage(page), forceRefresh = true)
-                }
                 "toggle_silent" -> {
                     stopBarAnimation()
                     val silent = readModeStates(app)?.first
@@ -1814,65 +1811,8 @@ object VolumeIslandHook : BaseHook() {
                         postVolume(app, stream, forceRefresh = true)
                     }
                 }
-                "ringer" -> {
-                    stopBarAnimation()
-                    val notificationManager =
-                        app.getSystemService(NotificationManager::class.java)
-                    when (intent.getIntExtra(EXTRA_PANEL_RINGER, 0)) {
-                        0 -> {
-                            if (!setMiuiSilentMode(app, false)) {
-                                runCatching {
-                                    audioManager.setRingerMode(AudioManager.RINGER_MODE_NORMAL)
-                                }
-                            }
-                            if (!setMiuiDndMode(app, false)) {
-                                runCatching {
-                                    notificationManager?.setInterruptionFilter(
-                                        NotificationManager.INTERRUPTION_FILTER_ALL,
-                                    )
-                                }
-                            }
-                        }
-                        1 -> {
-                            if (!setMiuiSilentMode(app, true)) {
-                                runCatching {
-                                    audioManager.setRingerMode(AudioManager.RINGER_MODE_SILENT)
-                                }
-                            }
-                            if (!setMiuiDndMode(app, false)) {
-                                runCatching {
-                                    notificationManager?.setInterruptionFilter(
-                                        NotificationManager.INTERRUPTION_FILTER_ALL,
-                                    )
-                                }
-                            }
-                        }
-                        2 -> {
-                            if (!setMiuiDndMode(app, true)) {
-                                runCatching {
-                                    notificationManager?.setInterruptionFilter(
-                                        NotificationManager.INTERRUPTION_FILTER_PRIORITY,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    postVolume(app, streamForPage(selectedPanelPage), forceRefresh = true)
-                }
             }
         }
-    }
-
-    private fun pageForStream(stream: Int): Int = when (stream) {
-        AudioManager.STREAM_RING -> 1
-        AudioManager.STREAM_NOTIFICATION -> 2
-        else -> 0
-    }
-
-    private fun streamForPage(page: Int): Int = when (page) {
-        1 -> AudioManager.STREAM_RING
-        2 -> AudioManager.STREAM_NOTIFICATION
-        else -> AudioManager.STREAM_MUSIC
     }
 
     private fun panelIntent(
@@ -1880,9 +1820,6 @@ object VolumeIslandHook : BaseHook() {
         code: Int,
         kind: String,
         stream: Int = AudioManager.STREAM_MUSIC,
-        delta: Int = 0,
-        page: Int = 0,
-        ringer: Int = 0,
         setPercent: Int = -1,
         timerDnd: Boolean = false,
         timerMinutes: Int = -1,
@@ -1891,9 +1828,6 @@ object VolumeIslandHook : BaseHook() {
             .setPackage(context.packageName)
             .putExtra(EXTRA_PANEL_KIND, kind)
             .putExtra(EXTRA_PANEL_STREAM, stream)
-            .putExtra(EXTRA_PANEL_DELTA, delta)
-            .putExtra(EXTRA_PANEL_PAGE, page)
-            .putExtra(EXTRA_PANEL_RINGER, ringer)
             .putExtra(EXTRA_PANEL_SET, setPercent)
             .putExtra(EXTRA_PANEL_TIMER_DND, timerDnd)
             .putExtra(EXTRA_PANEL_TIMER_MINUTES, timerMinutes)
@@ -2018,9 +1952,7 @@ object VolumeIslandHook : BaseHook() {
         val hideStock = ConfigManager.getBoolean(PREF_HIDE_STOCK, false)
         val stockLandscape = ConfigManager.getBoolean(PREF_STOCK_LANDSCAPE, false)
         val panel = ConfigManager.getBoolean(PREF_PANEL, false)
-        val panelStyle = ConfigManager.getString(PREF_PANEL_STYLE, "module")
         val ringerOptions = ConfigManager.getBoolean(PREF_RINGER_OPTIONS, true)
-        selectedPanelPage = pageForStream(stream)
         if (hideStock && stockLandscape &&
             app.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         ) {
@@ -2063,8 +1995,8 @@ object VolumeIslandHook : BaseHook() {
                 "miui_statusbar_silent_mode_on",
             )
         }
-        // HyperIsland draws the island's bar horizontally (72x24) and only
-        // uses moduleBarStyle for the expanded module panel.
+        // The collapsed island bar is horizontal (72x24); the expanded panel
+        // uses the full three-column native layout.
         val barIcon = volumeBarIcon(
             (barProgressOverride ?: percent).coerceIn(0, 100),
             false,
@@ -2080,13 +2012,7 @@ object VolumeIslandHook : BaseHook() {
             else -> 1
         }
         val bypassScene = priorityValue == "max"
-        val useModulePanel = panel && panelStyle == "module"
-        if (lastPanelStyleForLog != panelStyle) {
-            lastPanelStyleForLog = panelStyle
-            moduleRef?.let { module ->
-                log(module) { "volume panel style read: $panelStyle, modulePanel=$useModulePanel" }
-            }
-        }
+        val useModulePanel = panel
         val currentPanelKey = if (useModulePanel) {
             PanelCacheKey(
                 mediaPercent = percentForStream(audioManager, AudioManager.STREAM_MUSIC),
@@ -2156,6 +2082,7 @@ object VolumeIslandHook : BaseHook() {
                     sourceChannelId = "volume_island",
                     focusTitle = stateLabel,
                     focusContent = if (showPercent) percentText else "",
+                    notificationOnlyAlertOnce = true,
                     notificationSilent = true,
                     bypassSceneBehavior = bypassScene,
                     // HyperIsland passes the volume panel as j72.M
@@ -2411,15 +2338,14 @@ object VolumeIslandHook : BaseHook() {
                 )
             }
         }
-        views.setViewLayoutWidth(
-            R.id.volume_panel_root,
-            252f,
-            TypedValue.COMPLEX_UNIT_DIP,
-        )
+        val panelHeightPx = (
+            (if (ringerOptions) 344f else 208f) *
+                moduleContext.resources.displayMetrics.density
+            ).roundToInt()
         views.setViewLayoutHeight(
             R.id.volume_panel_root,
-            if (ringerOptions) 344f else 208f,
-            TypedValue.COMPLEX_UNIT_DIP,
+            panelHeightPx.toFloat(),
+            TypedValue.COMPLEX_UNIT_PX,
         )
         return views
     }
