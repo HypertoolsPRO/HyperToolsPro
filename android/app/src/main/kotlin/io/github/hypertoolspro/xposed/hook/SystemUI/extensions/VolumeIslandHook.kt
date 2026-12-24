@@ -111,6 +111,8 @@ object VolumeIslandHook : BaseHook() {
             PREF_PRIORITY,
             PREF_HIDE_STOCK,
             PREF_STOCK_LANDSCAPE,
+            PREF_PANEL,
+            PREF_PANEL_STYLE,
         ).forEach { key ->
             ConfigManager.addChangeListener(key) { onConfigChanged() }
         }
@@ -212,6 +214,12 @@ object VolumeIslandHook : BaseHook() {
     private fun shouldHideStock(app: Context): Boolean {
         if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return false
         if (!ConfigManager.getBoolean(PREF_HIDE_STOCK, false)) return false
+        // A system-style panel intentionally uses the native system window.
+        if (ConfigManager.getBoolean(PREF_PANEL, false) &&
+            ConfigManager.getString(PREF_PANEL_STYLE, "module") != "module"
+        ) {
+            return false
+        }
         val landscape = app.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         return !(ConfigManager.getBoolean(PREF_STOCK_LANDSCAPE, false) && landscape)
     }
@@ -471,7 +479,8 @@ object VolumeIslandHook : BaseHook() {
             else -> 1
         }
         val bypassScene = priorityValue == "max"
-        val panelViews = if (panel) {
+        val useModulePanel = panel && panelStyle == "module"
+        val panelViews = if (useModulePanel) {
             runCatching {
                 buildVolumePanel(
                     app = app,
@@ -499,7 +508,7 @@ object VolumeIslandHook : BaseHook() {
                     focusIcon = ringerIcon,
                     bigIslandLeftImage = if (numberStyle) null else barIcon,
                     notifId = NOTIF_ID,
-                    timeoutSecs = if (panel) 5 else ISLAND_TIMEOUT_SECONDS,
+                    timeoutSecs = if (useModulePanel) 5 else ISLAND_TIMEOUT_SECONDS,
                     islandPriority = priority,
                     firstFloat = false,
                     enableFloat = false,

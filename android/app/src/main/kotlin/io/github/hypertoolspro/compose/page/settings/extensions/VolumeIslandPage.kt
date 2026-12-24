@@ -209,45 +209,47 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
                                 prefs.putString(KEY_VOLUME_ISLAND_PANEL_STYLE, value)
                             },
                         )
-                        PreferenceDropdown(
-                            title = stringResource(R.string.volume_module_panel_layout),
-                            summary = null,
-                            icon = null,
-                            items = panelLayoutLabels,
-                            selectedIndex = panelLayoutValues
-                                .indexOf(panelLayout.value)
-                                .coerceAtLeast(0),
-                            onSelectedIndexChange = { index ->
-                                val value = panelLayoutValues.getOrElse(index) {
-                                    VOLUME_PANEL_LAYOUT_PAGER
-                                }
-                                panelLayout.value = value
-                                prefs.putString(KEY_VOLUME_ISLAND_PANEL_LAYOUT, value)
-                            },
-                        )
-                        PreferenceDropdown(
-                            title = stringResource(R.string.volume_module_bar_style),
-                            summary = null,
-                            icon = null,
-                            items = barStyleLabels,
-                            selectedIndex = barStyleValues.indexOf(barStyle.value).coerceAtLeast(0),
-                            onSelectedIndexChange = { index ->
-                                val value = barStyleValues.getOrElse(index) {
-                                    VOLUME_BAR_STYLE_VERTICAL
-                                }
-                                barStyle.value = value
-                                prefs.putString(KEY_VOLUME_ISLAND_BAR_STYLE, value)
-                            },
-                        )
-                        if (barStyle.value != VOLUME_BAR_STYLE_HORIZONTAL) {
-                            PreferenceSwitch(
-                                title = stringResource(R.string.volume_module_bar_percent),
+                        if (panelStyle.value == VOLUME_PANEL_STYLE_MODULE) {
+                            PreferenceDropdown(
+                                title = stringResource(R.string.volume_module_panel_layout),
                                 summary = null,
                                 icon = null,
-                                checked = barPercent.value,
-                            ) { value ->
-                                barPercent.value = value
-                                prefs.putBoolean(KEY_VOLUME_ISLAND_BAR_PERCENT, value)
+                                items = panelLayoutLabels,
+                                selectedIndex = panelLayoutValues
+                                    .indexOf(panelLayout.value)
+                                    .coerceAtLeast(0),
+                                onSelectedIndexChange = { index ->
+                                    val value = panelLayoutValues.getOrElse(index) {
+                                        VOLUME_PANEL_LAYOUT_PAGER
+                                    }
+                                    panelLayout.value = value
+                                    prefs.putString(KEY_VOLUME_ISLAND_PANEL_LAYOUT, value)
+                                },
+                            )
+                            PreferenceDropdown(
+                                title = stringResource(R.string.volume_module_bar_style),
+                                summary = null,
+                                icon = null,
+                                items = barStyleLabels,
+                                selectedIndex = barStyleValues.indexOf(barStyle.value).coerceAtLeast(0),
+                                onSelectedIndexChange = { index ->
+                                    val value = barStyleValues.getOrElse(index) {
+                                        VOLUME_BAR_STYLE_VERTICAL
+                                    }
+                                    barStyle.value = value
+                                    prefs.putString(KEY_VOLUME_ISLAND_BAR_STYLE, value)
+                                },
+                            )
+                            if (barStyle.value != VOLUME_BAR_STYLE_HORIZONTAL) {
+                                PreferenceSwitch(
+                                    title = stringResource(R.string.volume_module_bar_percent),
+                                    summary = null,
+                                    icon = null,
+                                    checked = barPercent.value,
+                                ) { value ->
+                                    barPercent.value = value
+                                    prefs.putBoolean(KEY_VOLUME_ISLAND_BAR_PERCENT, value)
+                                }
                             }
                         }
                         PreferenceSwitch(
