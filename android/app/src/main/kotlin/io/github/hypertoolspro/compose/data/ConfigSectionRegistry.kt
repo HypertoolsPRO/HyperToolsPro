@@ -342,6 +342,14 @@ internal val ConfigSectionGroups: List<ConfigSection> = listOf(
                         keyPrefixes = listOf("pref_heart_rate_island"),
                     ),
                     ConfigSection(
+                        id = "ext_volume_island",
+                        titleRes = R.string.volume_island,
+                        exactKeys = listOf(
+                            "pref_volume_island",
+                            "pref_island_priority_volume",
+                        ),
+                    ),
+                    ConfigSection(
                         id = "ext_charge_island",
                         titleRes = R.string.charge_island,
                         keyPrefixes = listOf("pref_charge_island"),

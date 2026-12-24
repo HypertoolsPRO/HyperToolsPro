@@ -34,6 +34,10 @@ private val islandEntries = listOf(
         R.string.ext_heart_rate_summary,
     ),
     IslandEntry(
+        ExtensionSettingsDetail.VolumeIsland, R.string.volume_island, KEY_VOLUME_ISLAND,
+        R.string.ext_volume_island_summary,
+    ),
+    IslandEntry(
         ExtensionSettingsDetail.Charge, R.string.charge_island, KEY_CHARGE_ISLAND,
         R.string.ext_charge_summary,
     ),

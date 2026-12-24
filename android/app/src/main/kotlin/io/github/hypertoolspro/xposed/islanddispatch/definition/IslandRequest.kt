@@ -17,6 +17,8 @@ data class IslandRequest(
     val rightIcon: Icon? = null,
     val notifId: Int = IslandDispatchContract.NOTIF_ID,
     val timeoutSecs: Int = 5,
+    /** Native island priority: 0 lower, 1 system, 2 high, 3 highest. */
+    val islandPriority: Int = 2,
     val firstFloat: Boolean = true,
     val enableFloat: Boolean = true,
     val showNotification: Boolean = true,
@@ -76,6 +78,7 @@ data class IslandRequest(
         putParcelable(KEY_BIG_ISLAND_RIGHT_IMAGE, bigIslandRightImage)
         putInt(KEY_NOTIF_ID, notifId)
         putInt(KEY_TIMEOUT, timeoutSecs)
+        putInt(KEY_ISLAND_PRIORITY, islandPriority)
         putBoolean(KEY_FIRST_FLOAT, firstFloat)
         putBoolean(KEY_ENABLE_FLOAT, enableFloat)
         putBoolean(KEY_SHOW_NOTIF, showNotification)
@@ -129,6 +132,7 @@ data class IslandRequest(
         private const val KEY_BIG_ISLAND_RIGHT_IMAGE = "bigIslandRightImage"
         private const val KEY_NOTIF_ID = "notifId"
         private const val KEY_TIMEOUT = "timeoutSecs"
+        private const val KEY_ISLAND_PRIORITY = "islandPriority"
         private const val KEY_FIRST_FLOAT = "firstFloat"
         private const val KEY_ENABLE_FLOAT = "enableFloat"
         private const val KEY_SHOW_NOTIF = "showNotification"
@@ -182,6 +186,7 @@ data class IslandRequest(
             bigIslandRightImage = iconFromBundle(b, KEY_BIG_ISLAND_RIGHT_IMAGE),
             notifId = b.getInt(KEY_NOTIF_ID, IslandDispatchContract.NOTIF_ID),
             timeoutSecs = b.getInt(KEY_TIMEOUT, 5),
+            islandPriority = b.getInt(KEY_ISLAND_PRIORITY, 2),
             firstFloat = b.getBoolean(KEY_FIRST_FLOAT, true),
             enableFloat = b.getBoolean(KEY_ENABLE_FLOAT, true),
             showNotification = b.getBoolean(KEY_SHOW_NOTIF, true),

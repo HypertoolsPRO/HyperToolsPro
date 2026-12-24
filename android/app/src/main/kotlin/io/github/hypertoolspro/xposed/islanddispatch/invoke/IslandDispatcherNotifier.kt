@@ -134,6 +134,7 @@ internal object IslandDispatcherNotifier {
             islandBuilder.setEnableFloat(effectiveEnableFloat)
             islandBuilder.setShowNotification(request.showNotification)
             islandBuilder.setIslandConfig(
+                priority = request.islandPriority,
                 timeout = request.timeoutSecs,
                 dismissible = request.dismissIsland,
                 highlightColor = request.highlightColor,

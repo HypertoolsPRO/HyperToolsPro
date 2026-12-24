@@ -28,6 +28,7 @@ import io.github.hypertoolspro.xposed.hook.SystemUI.extensions.SmoothIslandHook
 import io.github.hypertoolspro.xposed.hook.ActiveIslandDismissHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.extensions.BluetoothIslandHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.extensions.HeartRateIslandHook
+import io.github.hypertoolspro.xposed.hook.SystemUI.extensions.VolumeIslandHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.extensions.ChargeIslandHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.extensions.MusicIslandSpectrumHook
 import io.github.hypertoolspro.xposed.hook.SystemUI.extensions.ScreenshotTempHideHook
@@ -213,6 +214,7 @@ class HyperToolsModule : XposedModule() {
                 BluetoothUnlockToastHook.init(this, param)
                 BluetoothIslandHook.init(this, param)
                 HeartRateIslandHook.init(this, param)
+                VolumeIslandHook.init(this, param)
                 ChargeIslandHook.init(this, param)
                 MusicIslandSpectrumHook.init(this, param)
                 // Home Assistant 拓展：不建后台服务，只注入 SystemUI；启用与否在 Hook 内部按配置判断，

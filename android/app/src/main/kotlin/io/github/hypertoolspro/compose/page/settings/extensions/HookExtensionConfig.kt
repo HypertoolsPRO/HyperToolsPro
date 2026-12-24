@@ -24,6 +24,8 @@ internal const val KEY_HEART_RATE_READ_MODE = "pref_heart_rate_island_read_mode"
 internal const val KEY_HEART_RATE_DEVICE_ADDRESS = "pref_heart_rate_island_device_address"
 internal const val KEY_HEART_RATE_DEVICE_NAME = "pref_heart_rate_island_device_name"
 internal const val KEY_HEART_RATE_SHOW_UNIT = "pref_heart_rate_island_show_unit"
+internal const val KEY_VOLUME_ISLAND = "pref_volume_island"
+internal const val KEY_VOLUME_ISLAND_PRIORITY = "pref_island_priority_volume"
 internal const val KEY_SMOOTH_ISLAND = "pref_smooth_island"
 internal const val KEY_SMOOTHING = "pref_smooth_island_smoothing"
 internal const val KEY_SMALL_ICON_ADJUSTMENT = "pref_small_island_icon_adjustment"
@@ -85,6 +87,11 @@ internal const val DURATION_PERSISTENT = "persistent"
 internal const val ANIMATION_LOCK = "lock"
 internal const val ANIMATION_LOCK_2 = "lock_2"
 internal const val HEART_RATE_READ_MODE_BROADCAST = "heart_rate_broadcast"
+internal const val VOLUME_PRIORITY_SYSTEM = "system"
+internal const val VOLUME_PRIORITY_LOW = "low"
+internal const val VOLUME_PRIORITY_HIGH = "high"
+internal const val VOLUME_PRIORITY_TOP = "top"
+internal const val VOLUME_PRIORITY_MAX = "max"
 
 /** 蓝牙岛弹出时机，与 Hook 端 BluetoothIslandHook 的事件常量一一对应 */
 internal const val BT_EVENT_CONNECT = "connect"
@@ -138,6 +145,7 @@ internal enum class ExtensionSettingsDetail {
     PetIsland,
     Bluetooth,
     HeartRate,
+    VolumeIsland,
     Charge,
     FaceUnlock,
     LockscreenNegativePage,

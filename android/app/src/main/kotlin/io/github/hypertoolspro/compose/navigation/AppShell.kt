@@ -106,6 +106,7 @@ import io.github.hypertoolspro.compose.page.settings.extensions.ClipboardIslandP
 import io.github.hypertoolspro.compose.page.settings.extensions.ChargeIslandPage
 import io.github.hypertoolspro.compose.page.settings.extensions.FaceUnlockIslandPage
 import io.github.hypertoolspro.compose.page.settings.extensions.HeartRateIslandPage
+import io.github.hypertoolspro.compose.page.settings.extensions.VolumeIslandPage
 import io.github.hypertoolspro.compose.page.settings.extensions.HookExtensionDetail
 import io.github.hypertoolspro.compose.page.settings.extensions.HookExtensionPage
 import io.github.hypertoolspro.compose.page.settings.extensions.homeassistant.HomeAssistantPage
@@ -867,6 +868,7 @@ private fun ExtensionSubDetailPage(
         ExtensionSettingsDetail.PetIsland -> PetIslandSettingsPage(prefs, onBack)
         ExtensionSettingsDetail.Bluetooth -> BluetoothIslandPage(prefs, onBack)
         ExtensionSettingsDetail.HeartRate -> HeartRateIslandPage(prefs, onBack)
+        ExtensionSettingsDetail.VolumeIsland -> VolumeIslandPage(prefs, onBack)
         ExtensionSettingsDetail.Charge -> ChargeIslandPage(prefs, onBack)
         ExtensionSettingsDetail.FaceUnlock -> FaceUnlockIslandPage(prefs, onBack)
         ExtensionSettingsDetail.LockscreenNegativePage -> LockscreenNegativePage(prefs, onBack)
