@@ -29,6 +29,8 @@ internal const val KEY_VOLUME_ISLAND_PRIORITY = "pref_island_priority_volume"
 internal const val KEY_VOLUME_ISLAND_NUMBER = "pref_volume_island_number"
 internal const val KEY_VOLUME_ISLAND_SMALL_OUTLINE = "pref_volume_island_small_outline"
 internal const val KEY_VOLUME_ISLAND_HIDE_STOCK = "pref_volume_island_hide_stock"
+internal const val KEY_VOLUME_ISLAND_HIDE_NATIVE_SILENT_DND =
+    "pref_volume_island_hide_native_silent_dnd"
 internal const val KEY_VOLUME_ISLAND_STOCK_LANDSCAPE = "pref_volume_island_stock_landscape"
 internal const val KEY_VOLUME_ISLAND_PANEL = "pref_volume_island_panel"
 internal const val KEY_VOLUME_ISLAND_PANEL_STYLE = "pref_volume_island_panel_style"

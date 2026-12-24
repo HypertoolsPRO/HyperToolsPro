@@ -29,6 +29,7 @@ import android.widget.LinearLayout
 import android.widget.RemoteViews
 import android.widget.TextView
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -78,6 +79,8 @@ object VolumeIslandHook : BaseHook() {
     private const val PREF_BAR_STYLE = "pref_volume_island_bar_style"
     private const val PREF_BAR_PERCENT = "pref_volume_island_bar_percent"
     private const val PREF_RINGER_OPTIONS = "pref_volume_island_ringer_options"
+    private const val PREF_HIDE_NATIVE_SILENT_DND =
+        "pref_volume_island_hide_native_silent_dnd"
     private const val NOTIF_ID = 0x564F4C55
     private const val ISLAND_TIMEOUT_SECONDS = 7
     private const val RECENT_REFRESH_MS = 6_000L
@@ -101,9 +104,17 @@ object VolumeIslandHook : BaseHook() {
         "miui.systemui.dynamicisland.window.DynamicIslandWindowView"
     private const val DYNAMIC_ISLAND_CONTENT_CLASS =
         "miui.systemui.dynamicisland.window.content.DynamicIslandContentView"
+    private const val DEVICE_NOTIFICATION_LISTENER_CLASS =
+        "com.android.systemui.devicenotification.listener.DeviceNotificationListenerImpl"
     private const val ISLAND_TOUCH_RINGER = 1
     private const val ISLAND_TOUCH_DND = 2
     private const val ISLAND_INTERACTION_WINDOW_MS = 15_000L
+    private val NATIVE_SILENT_DND_KINDS = setOf(
+        "silent_mode_on",
+        "silent_mode_off",
+        "disturb_mode_on",
+        "disturb_mode_off",
+    )
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val volumeBarCache = LruCache<String, Icon>(48)
@@ -121,6 +132,7 @@ object VolumeIslandHook : BaseHook() {
     private var lastShownAt = 0L
     private var lastPanelStyleForLog: String? = null
     private var selectedPanelPage = 0
+    @Volatile private var systemPluginContextRef: Context? = null
 
     private val stockFieldsByClass: MutableMap<Class<*>, StockFields> =
         Collections.synchronizedMap(WeakHashMap())
@@ -134,6 +146,10 @@ object VolumeIslandHook : BaseHook() {
     private val hookedIslandHolders: MutableSet<Class<*>> =
         Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
     private val hookedIslandContents: MutableSet<Class<*>> =
+        Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+    private val hookedNativeSilentDndClasses: MutableSet<Class<*>> =
+        Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+    private val hookedDeviceNotificationClasses: MutableSet<Class<*>> =
         Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
     private var islandTouchWindow: WeakReference<View>? = null
     private var islandTouchTarget: WeakReference<View>? = null
@@ -186,6 +202,11 @@ object VolumeIslandHook : BaseHook() {
             ) { classLoader -> hookDynamicIslandUi(module, classLoader) }
         }.onFailure {
             logError(module, "dynamic island hook setup failed: ${it.message}")
+        }
+        runCatching {
+            hookDeviceNotificationIsland(module, param.defaultClassLoader)
+        }.onFailure {
+            logError(module, "device notification island hook failed: ${it.message}")
         }
     }
 
@@ -467,16 +488,67 @@ object VolumeIslandHook : BaseHook() {
         val target = targetImages.getOrNull(activeIndex)
             ?: targetImages.firstOrNull()
             ?: return
-        if (activeSource != null) {
+        val systemDrawable = if (dnd) {
+            systemPluginDrawable("lottie_disturb_mode_on", "miui_statusbar_dnd_mode_on")
+        } else {
+            systemPluginDrawable("lottie_disturb_mode_off", "miui_statusbar_dnd_mode_off")
+        }
+        if (systemDrawable != null) {
+            target.imageTintList = null
+            target.colorFilter = null
+            target.imageAlpha = 255
+        } else if (activeSource != null) {
             target.imageTintList = activeSource.imageTintList
             target.colorFilter = activeSource.colorFilter
             target.imageAlpha = activeSource.imageAlpha
         }
-        val drawable = module.getDrawable(
-            if (dnd) R.drawable.ic_volume_island_dnd else R.drawable.ic_volume_island_dnd_off,
+        val drawable = systemDrawable ?: module.getDrawable(
+            if (dnd) {
+                R.drawable.ic_volume_island_native_dnd
+            } else {
+                R.drawable.ic_volume_island_native_dnd_off
+            },
         ) ?: return
         target.setImageDrawable(drawable)
         target.invalidate()
+    }
+
+    private fun systemPluginContext(): Context? {
+        systemPluginContextRef?.let { return it }
+        val app = appContext ?: return null
+        return runCatching {
+            app.createPackageContext("miui.systemui.plugin", 0)
+        }.getOrNull()?.also { systemPluginContextRef = it }
+    }
+
+    private fun pluginDrawableId(context: Context, vararg names: String): Int {
+        val resources = context.resources
+        val packageName = context.packageName
+        for (name in names) {
+            val id = runCatching {
+                resources.getIdentifier(name, "drawable", packageName)
+            }.getOrNull() ?: 0
+            if (id != 0) return id
+        }
+        return 0
+    }
+
+    private fun systemPluginIcon(fallbackRes: Int, vararg names: String): Icon {
+        val context = systemPluginContext()
+        if (context != null) {
+            val id = pluginDrawableId(context, *names)
+            if (id != 0) {
+                runCatching { Icon.createWithResource(context, id) }.getOrNull()?.let { return it }
+            }
+        }
+        return Icon.createWithResource(MODULE_PACKAGE, fallbackRes)
+    }
+
+    private fun systemPluginDrawable(vararg names: String): Drawable? {
+        val context = systemPluginContext() ?: return null
+        val id = pluginDrawableId(context, *names)
+        if (id == 0) return null
+        return runCatching { context.getDrawable(id) }.getOrNull()
     }
 
     private fun collectTaggedViews(root: View, tagKey: Int, out: MutableList<View>) {
@@ -880,6 +952,7 @@ object VolumeIslandHook : BaseHook() {
             ?: return false
         val definingLoader = controller.classLoader ?: loader
         runCatching { hookDynamicIslandUi(module, definingLoader) }
+        runCatching { hookNativeSilentDndIsland(module, definingLoader) }
         if (hookedStockLoaders.containsKey(definingLoader)) return true
         val installed = hookStockVolumeWindow(module, definingLoader)
         if (installed) {
@@ -922,6 +995,50 @@ object VolumeIslandHook : BaseHook() {
             { scheduleStockWindowHook(module, app, attempt + 1) },
             750L,
         )
+    }
+
+    private fun hookDeviceNotificationIsland(module: XposedModule, classLoader: ClassLoader) {
+        val type = classLoader.loadClass(DEVICE_NOTIFICATION_LISTENER_CLASS)
+        if (!hookedDeviceNotificationClasses.add(type)) return
+        val method = type.declaredMethods.firstOrNull { candidate ->
+            candidate.name == "setStatus" && candidate.parameterCount == 3
+        } ?: return
+        module.profiledHook("VolumeIslandHook", method).intercept { chain ->
+            val bundle = chain.args.getOrNull(2) as? Bundle
+            val suppress = ConfigManager.getBoolean(PREF_ENABLED, false) &&
+                ConfigManager.getBoolean(PREF_HIDE_NATIVE_SILENT_DND, true) &&
+                bundle?.getString("notifyId") == "vol_island_notify"
+            if (suppress) {
+                return@intercept null
+            }
+            chain.proceed()
+        }
+        log(module) { "device notification volume island suppression installed" }
+    }
+
+    private fun hookNativeSilentDndIsland(module: XposedModule, classLoader: ClassLoader) {
+        runCatching {
+            val controller = classLoader.loadClass(STOCK_VOLUME_PANEL_CLASS)
+            if (!hookedNativeSilentDndClasses.add(controller)) return
+            val method = controller.declaredMethods.firstOrNull { candidate ->
+                candidate.name == "showToastInStatusBar" && candidate.parameterCount == 5
+            } ?: return
+            module.profiledHook("VolumeIslandHook", method).intercept { chain ->
+                val suppress = ConfigManager.getBoolean(PREF_ENABLED, false) &&
+                    ConfigManager.getBoolean(PREF_HIDE_NATIVE_SILENT_DND, true)
+                val kind = chain.args.getOrNull(2) as? String
+                if (suppress && kind in NATIVE_SILENT_DND_KINDS) {
+                    return@intercept null
+                }
+                chain.proceed()
+            }
+            log(module) {
+                "native silent/DND island hook installed on ${controller.simpleName} " +
+                    "(${method.name})"
+            }
+        }.onFailure {
+            logError(module, "native silent/DND island hook failed: ${it.message}")
+        }
     }
 
     private fun hookStockVolumeWindow(module: XposedModule, classLoader: ClassLoader): Boolean {
@@ -1236,10 +1353,19 @@ object VolumeIslandHook : BaseHook() {
             else -> silentLabel
         }
         val percentText = moduleContext.getString(R.string.volume_island_percent, percent)
-        val ringerIcon = Icon.createWithResource(
-            MODULE_PACKAGE,
-            if (ringing) R.drawable.ic_volume_island_ringing else R.drawable.ic_volume_island_silent,
-        )
+        val ringerIcon = if (ringing) {
+            systemPluginIcon(
+                R.drawable.ic_volume_island_native_ringing,
+                "lottie_silent_mode_off",
+                "miui_statuebar_silent_mode_off",
+            )
+        } else {
+            systemPluginIcon(
+                R.drawable.ic_volume_island_native_silent,
+                "lottie_silent_mode_on",
+                "miui_statusbar_silent_mode_on",
+            )
+        }
         // HyperIsland draws the island's bar horizontally (72x24) and only
         // uses moduleBarStyle for the expanded module panel.
         val barIcon = volumeBarIcon(percent, false)

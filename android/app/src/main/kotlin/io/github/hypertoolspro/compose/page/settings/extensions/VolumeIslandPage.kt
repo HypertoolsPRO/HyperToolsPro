@@ -35,6 +35,11 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
     val numberStyle = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_NUMBER, false)
     val smallOutline = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_SMALL_OUTLINE, false)
     val hideStock = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_HIDE_STOCK, false)
+    val hideNativeSilentDnd = rememberBooleanPreference(
+        prefs,
+        KEY_VOLUME_ISLAND_HIDE_NATIVE_SILENT_DND,
+        true,
+    )
     val stockLandscape = rememberBooleanPreference(
         prefs,
         KEY_VOLUME_ISLAND_STOCK_LANDSCAPE,
@@ -182,6 +187,15 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
                             stockLandscape.value = value
                             prefs.putBoolean(KEY_VOLUME_ISLAND_STOCK_LANDSCAPE, value)
                         }
+                    }
+                    PreferenceSwitch(
+                        title = stringResource(R.string.volume_island_hide_native_silent_dnd),
+                        summary = stringResource(R.string.volume_island_hide_native_silent_dnd_summary),
+                        icon = null,
+                        checked = hideNativeSilentDnd.value,
+                    ) { value ->
+                        hideNativeSilentDnd.value = value
+                        prefs.putBoolean(KEY_VOLUME_ISLAND_HIDE_NATIVE_SILENT_DND, value)
                     }
                     PreferenceSwitch(
                         title = stringResource(R.string.volume_island_panel),

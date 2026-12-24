@@ -389,6 +389,8 @@
     <string name="volume_island_number">数字</string>
     <string name="volume_island_small_outline">小岛显示音量百分比</string>
     <string name="volume_island_hide_stock">禁用系统音量条</string>
+    <string name="volume_island_hide_native_silent_dnd">屏蔽原生静音/勿扰岛</string>
+    <string name="volume_island_hide_native_silent_dnd_summary">隐藏系统自带的静音和勿扰超级岛，避免与音量岛重复显示</string>
     <string name="volume_island_stock_landscape">横屏恢复系统样式</string>
     <string name="volume_island_panel">展开态音量面板</string>
     <string name="volume_module_panel_style">音量面板样式</string>
