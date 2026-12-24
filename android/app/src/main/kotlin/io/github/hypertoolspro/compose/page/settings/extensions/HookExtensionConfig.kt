@@ -154,6 +154,7 @@ internal val RESTART_SCOPE_DOWNLOAD_MANAGER = setOf(PKG_DOWNLOAD_MANAGER)
 internal val RESTART_SCOPE_SCREENSHOT = setOf(PKG_SCREENSHOT, PKG_SYSTEM_UI)
 
 internal enum class HookExtensionDetail {
+    AiConfig,
     HomeAssistant,
 }
 

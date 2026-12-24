@@ -346,7 +346,7 @@
     <string name="keep_island_text_follow_status_bar">跟随状态栏图标颜色</string>
     <string name="keep_island_text_invert_status_bar">与状态栏图标颜色相反</string>
     <string name="clear">清除</string>
-    <string name="hook_extension">Hook拓展</string>
+    <string name="hook_extension">拓展</string>
     <string name="settings_extensions">拓展</string>
     <string name="more_islands">更多岛</string>
     <string name="pet_island_entry_title">桌宠岛</string>

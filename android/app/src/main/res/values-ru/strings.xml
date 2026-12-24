@@ -303,7 +303,7 @@
     <string name="keep_island_text_follow_status_bar">Следуйте цвету значка строки состояния</string>
     <string name="keep_island_text_invert_status_bar">Противоположный цвет значка в строке состояния</string>
     <string name="clear">Прозрачный</string>
-    <string name="hook_extension">Расширение перехвата</string>
+    <string name="hook_extension">Расширения</string>
     <string name="system_settings">Системные настройки</string>
     <string name="ext_download_manager">Менеджер загрузок</string>
     <string name="ext_permission_manager">Служба управления разрешениями</string>

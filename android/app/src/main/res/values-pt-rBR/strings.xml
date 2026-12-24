@@ -462,7 +462,7 @@
     <string name="hide_desktop_icon">Ocultar ícone do aplicativo</string>
     <string name="hide_desktop_icon_summary">Ocultar o ícone do aplicativo na tela inicial. Abra via LSPosed Manager após ocultar.</string>
     <string name="highlight_color">Cor de destaque</string>
-    <string name="hook_extension">Extensão de Hook</string>
+    <string name="hook_extension">Extensões</string>
     <string name="icon_app">Ícone do aplicativo</string>
     <string name="icon_auto">Automático</string>
     <string name="icon_notification_large">Ícone grande de notificação</string>

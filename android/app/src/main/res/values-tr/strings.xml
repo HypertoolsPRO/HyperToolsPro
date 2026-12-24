@@ -303,7 +303,7 @@
     <string name="keep_island_text_follow_status_bar">Durum çubuğu rengini izle</string>
     <string name="keep_island_text_invert_status_bar">Durum çubuğu ters renk</string>
     <string name="clear">Temizle</string>
-    <string name="hook_extension">Hook Uzantısı</string>
+    <string name="hook_extension">Uzantılar</string>
     <string name="system_settings">Sistem Ayarları</string>
     <string name="ext_download_manager">İndirme Yöneticisi</string>
     <string name="ext_permission_manager">İzin Yöneticisi Hizmeti</string>

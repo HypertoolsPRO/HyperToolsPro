@@ -303,7 +303,7 @@
     <string name="keep_island_text_follow_status_bar">ステータスバーのアイコンの色に従う</string>
     <string name="keep_island_text_invert_status_bar">ステータスバーアイコンの反対の色</string>
     <string name="clear">クリア</string>
-    <string name="hook_extension">Hook拡張</string>
+    <string name="hook_extension">拡張</string>
     <string name="system_settings">システム設定</string>
     <string name="ext_download_manager">ダウンロードマネージャー</string>
     <string name="ext_permission_manager">権限管理サービス</string>

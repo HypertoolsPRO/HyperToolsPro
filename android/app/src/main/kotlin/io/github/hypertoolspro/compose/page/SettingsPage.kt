@@ -35,7 +35,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AddWindow
-import top.yukonga.miuix.kmp.icon.symbol.Ai
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Filter
@@ -52,7 +51,6 @@ internal enum class SettingsDetail {
     Theme,
     HideBehavior,
     DefaultConfig,
-    AiConfig,
     Apps,
     Misc,
     References,
@@ -137,9 +135,6 @@ internal fun SettingsPage(
                 )
                 SettingsActionWithArrow(stringResource(R.string.island_appearance), MiuixIcons.Symbol.SystemPersonalization.imageVector) {
                     onOpenDetail(SettingsDetail.Appearance)
-                }
-                SettingsActionWithArrow(stringResource(R.string.ai_summary), MiuixIcons.Symbol.Ai.imageVector) {
-                    onOpenDetail(SettingsDetail.AiConfig)
                 }
                 SettingsActionWithArrow(stringResource(R.string.foreground_rules), MiuixIcons.Symbol.Filter.imageVector) {
                     onOpenDetail(SettingsDetail.FilterRules)

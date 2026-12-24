@@ -463,7 +463,7 @@
     <string name="hide_desktop_icon">إخفاء أيقونة سطح المكتب</string>
     <string name="hide_desktop_icon_summary">أخفِ أيقونة التطبيق من قائمة التطبيقات. افتحه عن طريق مدير LSPosed بعد الإخفاء</string>
     <string name="highlight_color">لون التمييز</string>
-    <string name="hook_extension">إضافات Hook</string>
+    <string name="hook_extension">الإضافات</string>
     <string name="icon_app">أيقونة التطبيق</string>
     <string name="icon_auto">تلقائي</string>
     <string name="icon_notification_large">أيقونة الإشعار الكبيرة</string>

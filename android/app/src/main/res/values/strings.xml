@@ -340,7 +340,7 @@
     <string name="keep_island_text_follow_status_bar">Follow status bar icon color</string>
     <string name="keep_island_text_invert_status_bar">Opposite color of status bar icon</string>
     <string name="clear">Clear</string>
-    <string name="hook_extension">Hook Extension</string>
+    <string name="hook_extension">Extensions</string>
     <string name="settings_extensions">Extensions</string>
     <string name="more_islands">More Islands</string>
     <string name="pet_island_entry_title">Desktop Pet Island</string>

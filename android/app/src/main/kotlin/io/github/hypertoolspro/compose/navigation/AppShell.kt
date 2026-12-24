@@ -670,7 +670,6 @@ internal fun HyperToolsApp(
                                     prefs = prefs,
                                     onBack = ::closeDetail,
                                 )
-                                SettingsDetail.AiConfig -> AiConfigPage(prefs, ::closeDetail)
                                 SettingsDetail.Misc -> MiscPage(
                                     prefs = prefs,
                                     onOpenOnboarding = {
@@ -700,7 +699,6 @@ internal fun HyperToolsApp(
                                     onBack = ::closeDetail,
                                 )
                                 SettingsDetail.HookExtension -> HookExtensionPage(
-                                    prefs = prefs,
                                     onOpenDetail = {
                                         extensionSubDetail = null
                                         extensionDetail = it
@@ -760,6 +758,10 @@ internal fun HyperToolsApp(
                             maxTranslationPercent = predictiveBackMaxTranslation.value,
                         ) {
                             when (extensionDetail) {
+                                HookExtensionDetail.AiConfig -> AiConfigPage(
+                                    prefs = prefs,
+                                    onBack = { extensionDetail = null },
+                                )
                                 HookExtensionDetail.HomeAssistant -> HomeAssistantPage(
                                     prefs = prefs,
                                     onBack = { extensionDetail = null },
