@@ -145,6 +145,13 @@ object VolumeIslandHook : BaseHook() {
 
     private val stockFieldsByClass: MutableMap<Class<*>, StockFields> =
         Collections.synchronizedMap(WeakHashMap())
+    private data class DndHostGeometry(
+        val width: Int,
+        val height: Int,
+        val weight: Float?,
+        val marginStart: Int?,
+    )
+
     private var hiddenStockWindow: WeakReference<Window>? = null
     private var hiddenStockAlpha = 1f
     private var hiddenStockFlags = 0
@@ -161,6 +168,8 @@ object VolumeIslandHook : BaseHook() {
     private var islandTouchKind = 0
     private var islandTouchDownX = 0f
     private var islandTouchDownY = 0f
+    private val dndHostGeometries: MutableMap<View, DndHostGeometry> =
+        Collections.synchronizedMap(WeakHashMap())
 
     override fun getTag() = TAG
 
@@ -355,8 +364,9 @@ object VolumeIslandHook : BaseHook() {
             mainHandler.post { runCatching { applyDndContainers(root) } }
             return
         }
-        cleanupDndContainers(root)
-        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
+        val enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
+        cleanupDndContainers(root, removeAll = !enabled)
+        if (!enabled) return
         val markers = ArrayList<TextView>()
         collectMarkerTextViews(root, markers)
         for (marker in markers) {
@@ -364,23 +374,35 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
-    private fun cleanupDndContainers(root: View) {
+    private fun cleanupDndContainers(root: View, removeAll: Boolean) {
         val clones = ArrayList<View>()
         collectTaggedViews(root, R.id.volume_island_dnd_clone, clones)
         for (clone in clones) {
+            val parent = clone.parent as? ViewGroup ?: continue
             val original = clone.getTag(R.id.volume_island_dnd_original) as? View
-            val valid = original != null &&
-                original.parent != null &&
-                findDndMarker(original) != null
-            if (valid) {
-                original?.visibility = View.GONE
+            val otherTextHosts = findOtherDirectTextHosts(parent, clone)
+            if (removeAll) {
+                removeDndClone(parent, clone, original, otherTextHosts.isEmpty())
                 continue
             }
-            (clone.parent as? ViewGroup)?.removeView(clone)
-            if (original != null && original.parent != null) {
-                original.visibility = View.VISIBLE
+            val otherMarker = otherTextHosts.firstNotNullOfOrNull(::findDndMarker)
+            if (otherMarker != null) {
+                updateDndContainerIcon(clone, otherMarker.text?.toString()?.trim().orEmpty())
+                continue
             }
-            clearDndTags(clone)
+            if (otherTextHosts.isNotEmpty()) {
+                removeDndClone(parent, clone, original, restoreOriginal = false)
+                continue
+            }
+            val originalMarker = original?.let(::findDndMarker)
+            if (originalMarker != null) {
+                updateDndContainerIcon(
+                    clone,
+                    originalMarker.text?.toString()?.trim().orEmpty(),
+                )
+                continue
+            }
+            removeDndClone(parent, clone, original, restoreOriginal = true)
         }
     }
 
@@ -393,11 +415,18 @@ object VolumeIslandHook : BaseHook() {
         val iconContainer = findDndIconContainer(moduleRoot, textHost)
         val existing = findTaggedView(moduleRoot, R.id.volume_island_dnd_clone)
         if (existing != null) {
+            existing.setTag(R.id.volume_island_dnd_original, textHost)
             if (iconContainer != null) {
                 existing.setTag(R.id.volume_island_ringer_container, iconContainer)
             }
-            textHost.visibility = View.GONE
+            if (textHost.parent === moduleRoot) {
+                moduleRoot.removeView(textHost)
+            }
             updateDndContainerIcon(existing, markerValue)
+            moduleRoot.requestLayout()
+            if (iconContainer != null) {
+                scheduleDndGapCheck(existing, iconContainer)
+            }
             return
         }
         if (iconContainer == null) {
@@ -408,8 +437,42 @@ object VolumeIslandHook : BaseHook() {
             applyDndMarkerIcon(marker)
             return
         }
-        val layoutParams = buildDndContainerLayoutParams(iconContainer, textHost)
+        val index = moduleRoot.indexOfChild(textHost)
+        if (index < 0) {
+            applyDndMarkerIcon(marker)
+            return
+        }
+        val hostParams = textHost.layoutParams
+        val iconParams = iconContainer.layoutParams
+        val layoutParams = hostParams ?: copyLayoutParams(iconParams)
+        var addTranslationGap = false
         if (layoutParams != null) {
+            val marginParams = layoutParams as? ViewGroup.MarginLayoutParams
+            val originalMargin = marginParams?.marginStart
+            val originalWeight = (layoutParams as? LinearLayout.LayoutParams)?.weight
+            if (hostParams != null) {
+                dndHostGeometries[clone] = DndHostGeometry(
+                    width = layoutParams.width,
+                    height = layoutParams.height,
+                    weight = originalWeight,
+                    marginStart = originalMargin,
+                )
+            }
+            if (iconParams != null) {
+                layoutParams.width = iconParams.width
+                layoutParams.height = iconParams.height
+            }
+            if (layoutParams is LinearLayout.LayoutParams) {
+                layoutParams.weight = 0f
+            }
+            if (marginParams != null) {
+                marginParams.marginStart =
+                    marginParams.marginStart +
+                        (DND_EXTRA_GAP_DP * moduleRoot.resources.displayMetrics.density)
+                            .roundToInt()
+            } else {
+                addTranslationGap = true
+            }
             clone.layoutParams = layoutParams
         }
         clone.visibility = View.VISIBLE
@@ -417,19 +480,108 @@ object VolumeIslandHook : BaseHook() {
         clone.setTag(R.id.volume_island_dnd_original, textHost)
         clone.setTag(R.id.volume_island_ringer_container, iconContainer)
         updateDndContainerIcon(clone, markerValue)
-        val index = moduleRoot.indexOfChild(textHost)
-        if (index < 0) {
-            applyDndMarkerIcon(marker)
-            return
-        }
         moduleRoot.addView(clone, index, layoutParams)
-        textHost.visibility = View.GONE
-        if (layoutParams !is ViewGroup.MarginLayoutParams) {
+        moduleRoot.removeView(textHost)
+        if (addTranslationGap) {
             clone.translationX = DND_EXTRA_GAP_DP *
                 moduleRoot.resources.displayMetrics.density
         }
         moduleRoot.requestLayout()
         moduleRoot.invalidate()
+        scheduleDndGapCheck(clone, iconContainer)
+    }
+
+    private fun scheduleDndGapCheck(clone: View, ringer: View) {
+        clone.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                view: View,
+                left: Int,
+                top: Int,
+                right: Int,
+                bottom: Int,
+                oldLeft: Int,
+                oldTop: Int,
+                oldRight: Int,
+                oldBottom: Int,
+            ) {
+                clone.removeOnLayoutChangeListener(this)
+                ensureDndGap(clone, ringer)
+            }
+        })
+        clone.post { ensureDndGap(clone, ringer) }
+    }
+
+    private fun ensureDndGap(clone: View, ringer: View) {
+        if (!clone.isAttachedToWindow || !ringer.isAttachedToWindow) return
+        if (clone.width <= 0 || clone.height <= 0 || ringer.width <= 0) return
+        val cloneRect = Rect()
+        val ringerRect = Rect()
+        if (!clone.getGlobalVisibleRect(cloneRect) ||
+            !ringer.getGlobalVisibleRect(ringerRect)
+        ) {
+            return
+        }
+        val gap = DND_EXTRA_GAP_DP * clone.resources.displayMetrics.density
+        val targetLeft = ringerRect.right + gap
+        if (cloneRect.left < targetLeft) {
+            clone.translationX += targetLeft - cloneRect.left
+        }
+    }
+
+    private fun findOtherDirectTextHosts(parent: ViewGroup, clone: View): List<View> {
+        val hosts = ArrayList<View>()
+        val ringer = clone.getTag(R.id.volume_island_ringer_container) as? View
+        for (index in 0 until parent.childCount) {
+            val child = parent.getChildAt(index)
+            if (child === clone || child === ringer) continue
+            if (child.getTag(R.id.volume_island_dnd_clone) != null) continue
+            if (findFirstTextView(child) != null) hosts += child
+        }
+        return hosts
+    }
+
+    private fun findFirstTextView(root: View): TextView? {
+        if (root is TextView) return root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                val found = findFirstTextView(root.getChildAt(index))
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
+    private fun removeDndClone(
+        parent: ViewGroup,
+        clone: View,
+        original: View?,
+        restoreOriginal: Boolean,
+    ) {
+        val index = parent.indexOfChild(clone)
+        val geometry = dndHostGeometries.remove(clone)
+        parent.removeView(clone)
+        if (original != null) {
+            restoreHostGeometry(original, geometry)
+            if (restoreOriginal && original.parent == null) {
+                original.visibility = View.VISIBLE
+                parent.addView(original, index.coerceAtLeast(0), original.layoutParams)
+            }
+        }
+        clearDndTags(clone)
+        parent.requestLayout()
+    }
+
+    private fun restoreHostGeometry(view: View, geometry: DndHostGeometry?) {
+        if (geometry == null) return
+        val params = view.layoutParams ?: return
+        params.width = geometry.width
+        params.height = geometry.height
+        if (params is LinearLayout.LayoutParams && geometry.weight != null) {
+            params.weight = geometry.weight
+        }
+        if (params is ViewGroup.MarginLayoutParams && geometry.marginStart != null) {
+            params.marginStart = geometry.marginStart
+        }
     }
 
     private fun findDndMarker(root: View): TextView? {
@@ -475,30 +627,6 @@ object VolumeIslandHook : BaseHook() {
         ) ?: return
         image.setImageDrawable(drawable)
         image.invalidate()
-    }
-
-    private fun buildDndContainerLayoutParams(
-        iconContainer: View,
-        textHost: View,
-    ): ViewGroup.LayoutParams? {
-        val iconParams = iconContainer.layoutParams
-        val hostParams = textHost.layoutParams
-        val result = copyLayoutParams(hostParams)
-            ?: copyLayoutParams(iconParams)
-            ?: return null
-        if (iconParams != null) {
-            result.width = iconParams.width
-            result.height = iconParams.height
-        }
-        if (result is LinearLayout.LayoutParams) {
-            result.weight = 0f
-        }
-        if (result is ViewGroup.MarginLayoutParams) {
-            val extra = (DND_EXTRA_GAP_DP *
-                iconContainer.resources.displayMetrics.density).roundToInt()
-            result.setMarginStart(result.marginStart + extra)
-        }
-        return result
     }
 
     private fun collectTaggedViews(root: View, tagKey: Int, out: MutableList<View>) {
@@ -754,7 +882,7 @@ object VolumeIslandHook : BaseHook() {
         for (clone in clones) {
             if (!clone.isShown) continue
             val original = clone.getTag(R.id.volume_island_dnd_original) as? View ?: continue
-            if (original.parent == null || findDndMarker(original) == null) continue
+            if (findDndMarker(original) == null) continue
             val cloneRect = Rect()
             if (clone.getGlobalVisibleRect(cloneRect) && cloneRect.contains(x, y)) {
                 return IslandTapTarget(ISLAND_TOUCH_DND, clone)
