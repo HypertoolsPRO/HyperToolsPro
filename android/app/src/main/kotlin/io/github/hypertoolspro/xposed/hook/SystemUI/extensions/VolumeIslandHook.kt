@@ -124,6 +124,7 @@ object VolumeIslandHook : BaseHook() {
     private const val ISLAND_TOUCH_DND = 2
     private const val ISLAND_TOUCH_PANEL = 3
     private const val ISLAND_INTERACTION_WINDOW_MS = 15_000L
+    private val PANEL_TIMER_MINUTES = intArrayOf(0, 30, 60, 120, 480)
     private const val STOCK_PANEL_VISIBLE_GRACE_MS = 2_500L
     private const val FOCUS_BACKGROUND_HIDDEN_GRACE_MS = 1_000L
     private val NATIVE_SILENT_DND_KINDS = setOf(
@@ -211,6 +212,11 @@ object VolumeIslandHook : BaseHook() {
     private var islandTouchKind = 0
     private var islandTouchDownX = 0f
     private var islandTouchDownY = 0f
+    private var timerTouchWindow: WeakReference<View>? = null
+    private var timerTouchRoot: WeakReference<View>? = null
+    private var timerTouchDnd = false
+    private var timerTouchIndex = -1
+    private var timerTouchWatchdog: Runnable? = null
     private data class FocusBackgroundSuppression(
         val background: WeakReference<View>,
         var panelRoot: WeakReference<View>,
@@ -265,6 +271,7 @@ object VolumeIslandHook : BaseHook() {
     )
     @Volatile private var panelSliderDragging = false
     private var panelTouchWindow: WeakReference<View>? = null
+    private var panelTouchRoot: WeakReference<View>? = null
     private var panelTouchStream = -1
     private var panelTouchWatchdog: Runnable? = null
 
@@ -1625,43 +1632,227 @@ object VolumeIslandHook : BaseHook() {
         val expanded = runCatching {
             window.javaClass.getMethod("getCurrentExpandedState").invoke(window)
         }.getOrNull() as? View ?: return false
-        if (!expanded.isShown) return false
         val state = runCatching {
             expanded.javaClass.getMethod("getState").invoke(expanded)
         }.getOrNull() ?: return false
         if (state.javaClass.simpleName != "Expanded") return false
+        val fake = runCatching {
+            expanded.javaClass.getMethod("getFakeView").invoke(expanded)
+        }.getOrNull() as? View
         var parent = panelRoot.parent
         while (parent != null) {
-            if (parent === expanded) return true
+            if (parent === expanded || (fake != null && parent === fake)) return true
             parent = parent.parent
         }
-        return false
+        // The focused view can be rendered by the fake/cross-fade content view while
+        // the window still reports the real expanded state. Accept the visible panel
+        // when it lives in an expanded island slot and the window state is Expanded.
+        var current: View? = panelRoot
+        var expandedSlotShown = false
+        while (current != null) {
+            if (current.javaClass.name == DYNAMIC_ISLAND_EXPANDED_CLASS) {
+                if (!current.isShown) return false
+                expandedSlotShown = true
+            }
+            current = current.parent as? View
+        }
+        return expandedSlotShown
     }
 
-    private fun acceptPanelColumnTouch(window: View, rawX: Float, rawY: Float): PanelColumn? {
-        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return null
-        val root = window.findViewById<View>(R.id.volume_panel_root) ?: return null
-        if (!root.isShown) return null
-        if (!isPanelInExpandedIsland(window, root)) return null
-        val packageName = runCatching {
-            root.resources.getResourcePackageName(R.id.volume_panel_root)
-        }.getOrNull()
-        if (packageName != null && packageName != MODULE_PACKAGE) return null
-        for (column in panelColumns) {
-            val columnView = root.findViewById<View>(column.columnId) ?: continue
-            if (columnView.isShown && isPointInside(columnView, rawX, rawY)) {
-                return column
+    private fun expandedVolumePanelRoots(window: View): List<View> {
+        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return emptyList()
+        val roots = ArrayList<View>()
+        collectVolumePanelRoots(window, roots)
+        return roots.filter { root ->
+            root.isShown && isPanelInExpandedIsland(window, root) &&
+                runCatching {
+                    root.resources.getResourcePackageName(R.id.volume_panel_root)
+                }.getOrNull().let { it == null || it == MODULE_PACKAGE }
+        }
+    }
+
+    private fun collectVolumePanelRoots(view: View, out: MutableList<View>) {
+        if (view.id == R.id.volume_panel_root &&
+            view.findViewById<View>(R.id.volume_panel_columns) != null
+        ) {
+            out += view
+            return
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                collectVolumePanelRoots(view.getChildAt(index), out)
+            }
+        }
+    }
+
+    private fun acceptPanelColumnTouch(
+        window: View,
+        rawX: Float,
+        rawY: Float,
+    ): PanelColumnTouch? {
+        for (root in expandedVolumePanelRoots(window)) {
+            for (column in panelColumns) {
+                val columnView = root.findViewById<View>(column.columnId) ?: continue
+                if (columnView.isShown && isPointInside(columnView, rawX, rawY)) {
+                    return PanelColumnTouch(column, root)
+                }
             }
         }
         return null
     }
 
-    private fun startPanelColumnTouch(window: View, column: PanelColumn) {
+    private fun acceptPanelTimerTouch(
+        window: View,
+        rawX: Float,
+        rawY: Float,
+    ): PanelTimerTarget? {
+        for (root in expandedVolumePanelRoots(window)) {
+            val silent = root.findViewById<View>(R.id.volume_panel_silent_timer)
+            if (silent != null && silent.isShown && isPointInside(silent, rawX, rawY)) {
+                return PanelTimerTarget(false, silent, root)
+            }
+            val dnd = root.findViewById<View>(R.id.volume_panel_dnd_timer)
+            if (dnd != null && dnd.isShown && isPointInside(dnd, rawX, rawY)) {
+                return PanelTimerTarget(true, dnd, root)
+            }
+        }
+        return null
+    }
+
+    private fun startPanelTimerTouch(window: View, target: PanelTimerTarget, rawX: Float) {
+        stopBarAnimation()
+        clearIslandTouch()
+        timerTouchWindow = WeakReference(window)
+        timerTouchRoot = WeakReference(target.root)
+        timerTouchDnd = target.dnd
+        timerTouchIndex = -1
+        schedulePanelTimerTouchWatchdog(window)
+        updatePanelTimerTouch(window, rawX)
+    }
+
+    private fun schedulePanelTimerTouchWatchdog(window: View) {
+        timerTouchWatchdog?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            if (timerTouchIndex >= 0 && timerTouchWindow?.get() === window) {
+                finishPanelTimerTouch(window, applyFinal = false)
+            }
+        }
+        timerTouchWatchdog = runnable
+        mainHandler.postDelayed(runnable, 8_000L)
+    }
+
+    private fun updatePanelTimerTouch(window: View, rawX: Float) {
+        val dnd = timerTouchDnd
+        val containerId = if (dnd) {
+            R.id.volume_panel_dnd_timer
+        } else {
+            R.id.volume_panel_silent_timer
+        }
+        val textId = if (dnd) {
+            R.id.volume_panel_dnd_timer_text
+        } else {
+            R.id.volume_panel_silent_timer_text
+        }
+        val root = timerTouchRoot?.get() ?: return
+        val container = root.findViewById<View>(containerId) ?: return
+        val rect = Rect()
+        if (!container.getGlobalVisibleRect(rect) || rect.width() <= 0) return
+        val fraction = ((rawX - rect.left) / rect.width().toFloat()).coerceIn(0f, 1f)
+        val index = (fraction * PANEL_TIMER_MINUTES.size).toInt()
+            .coerceIn(0, PANEL_TIMER_MINUTES.lastIndex)
+        if (index == timerTouchIndex) return
+        val previous = timerTouchIndex
+        timerTouchIndex = index
+        val minutes = PANEL_TIMER_MINUTES[index]
+        val label = timerLabel(window.context, minutes)
+        val roots = expandedVolumePanelRoots(window)
+        if (roots.isEmpty()) {
+            root.findViewById<TextView>(textId)?.text = label
+        } else {
+            for (drawRoot in roots) {
+                drawRoot.findViewById<TextView>(textId)?.text = label
+            }
+        }
+        if (previous >= 0) {
+            container.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        }
+        schedulePanelTimerTouchWatchdog(window)
+    }
+
+    private fun finishPanelTimerTouch(window: View, applyFinal: Boolean) {
+        val dnd = timerTouchDnd
+        val index = timerTouchIndex
+        val root = timerTouchRoot?.get()
+        timerTouchWindow = null
+        timerTouchRoot = null
+        timerTouchIndex = -1
+        timerTouchWatchdog?.let { mainHandler.removeCallbacks(it) }
+        timerTouchWatchdog = null
+        if (!applyFinal || index !in PANEL_TIMER_MINUTES.indices) {
+            resetPanelTimerHint(window, dnd)
+            return
+        }
+        val minutes = PANEL_TIMER_MINUTES[index]
+        val textId = if (dnd) {
+            R.id.volume_panel_dnd_timer_text
+        } else {
+            R.id.volume_panel_silent_timer_text
+        }
+        val label = timerLabel(window.context, minutes)
+        val labelRoots = expandedVolumePanelRoots(window)
+        if (labelRoots.isEmpty()) {
+            root?.findViewById<TextView>(textId)?.text = label
+        } else {
+            for (drawRoot in labelRoots) {
+                drawRoot.findViewById<TextView>(textId)?.text = label
+            }
+        }
+        val app = appContext ?: window.context
+        stopBarAnimation()
+        if (dnd) {
+            setMiuiDndDuration(app, minutes)
+        } else {
+            setMiuiSilentDuration(app, minutes)
+        }
+        val stream = lastStreamType.takeIf { it in 0..12 }
+            ?: AudioManager.STREAM_MUSIC
+        postVolume(app, stream, forceRefresh = true)
+    }
+
+    private fun resetPanelTimerHint(window: View, dnd: Boolean) {
+        val textId = if (dnd) {
+            R.id.volume_panel_dnd_timer_text
+        } else {
+            R.id.volume_panel_silent_timer_text
+        }
+        val moduleContext = appContext?.moduleContext()
+            ?: window.context.moduleContext()
+        val hint = moduleContext.getString(R.string.volume_panel_timer_hint)
+        for (root in expandedVolumePanelRoots(window)) {
+            root.findViewById<TextView>(textId)?.text = hint
+        }
+    }
+
+    private fun timerLabel(context: Context, minutes: Int): String {
+        val moduleContext = appContext?.moduleContext() ?: context.moduleContext()
+        return when (minutes) {
+            0 -> moduleContext.getString(R.string.volume_panel_timer_cancel)
+            30 -> moduleContext.getString(R.string.volume_panel_timer_minutes, 30)
+            else -> moduleContext.getString(R.string.volume_panel_timer_hours, minutes / 60)
+        }
+    }
+
+    private fun startPanelColumnTouch(
+        window: View,
+        touch: PanelColumnTouch,
+    ) {
+        val column = touch.column
         stopBarAnimation()
         islandTouchWindow = null
         islandTouchTarget = null
         islandTouchKind = 0
         panelTouchWindow = WeakReference(window)
+        panelTouchRoot = WeakReference(touch.root)
         panelTouchStream = column.stream
         panelSliderDragging = true
         schedulePanelTouchWatchdog(window)
@@ -1683,10 +1874,8 @@ object VolumeIslandHook : BaseHook() {
         if (stream !in 0..12) return
         schedulePanelTouchWatchdog(window)
         val column = panelColumnForStream(stream) ?: return
-        val root = window.findViewById<View>(R.id.volume_panel_root) ?: return
+        val root = panelTouchRoot?.get() ?: return
         val columnView = root.findViewById<View>(column.columnId) ?: return
-        val fill = root.findViewById<View>(column.fillId) ?: return
-        val icon = root.findViewById<ImageView>(column.iconId) ?: return
         val rect = Rect()
         if (!columnView.getGlobalVisibleRect(rect) || rect.height() <= 0) return
         val fraction = ((rect.bottom - rawY) / rect.height().toFloat()).coerceIn(0f, 1f)
@@ -1699,33 +1888,34 @@ object VolumeIslandHook : BaseHook() {
             .coerceIn(minVolume, maxVolume)
         runCatching { audioManager.setStreamVolume(stream, target, 0) }
         val percent = percentForStream(audioManager, stream)
-        val fillHeight = if (columnView.height > 0) {
-            (columnView.height * percent / 100f).roundToInt()
-        } else {
-            panelColumnHeight(window.context, percent)
-        }
-        runCatching {
-            val params = fill.layoutParams
-            params.height = fillHeight.coerceAtLeast(0)
-            fill.layoutParams = params
-            fill.visibility = View.VISIBLE
-            val silent = miuiSilentMode(app)
-                ?: (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL)
-            val moduleContext = app.moduleContext()
-            icon.setImageDrawable(
-                moduleContext.getDrawable(
-                    panelColumnIcon(
-                        stream,
-                        panelColumnActive(stream, percent, silent),
-                    ),
-                ),
-            )
+        val silent = miuiSilentMode(app)
+            ?: (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL)
+        val moduleContext = app.moduleContext()
+        val iconRes = panelColumnIcon(stream, panelColumnActive(stream, percent, silent))
+        val roots = expandedVolumePanelRoots(window)
+        for (drawRoot in roots) {
+            runCatching {
+                val drawColumn = drawRoot.findViewById<View>(column.columnId) ?: return@runCatching
+                val fill = drawRoot.findViewById<View>(column.fillId) ?: return@runCatching
+                val icon = drawRoot.findViewById<ImageView>(column.iconId) ?: return@runCatching
+                val fillHeight = if (drawColumn.height > 0) {
+                    (drawColumn.height * percent / 100f).roundToInt()
+                } else {
+                    panelColumnHeight(window.context, percent)
+                }
+                val params = fill.layoutParams
+                params.height = fillHeight.coerceAtLeast(0)
+                fill.layoutParams = params
+                fill.visibility = View.VISIBLE
+                icon.setImageDrawable(moduleContext.getDrawable(iconRes))
+            }
         }
     }
 
     private fun finishPanelColumnTouch(window: View, applyFinal: Boolean) {
         val stream = panelTouchStream
         panelTouchWindow = null
+        panelTouchRoot = null
         panelTouchStream = -1
         panelSliderDragging = false
         panelTouchWatchdog?.let { mainHandler.removeCallbacks(it) }
@@ -1743,8 +1933,34 @@ object VolumeIslandHook : BaseHook() {
                 finishPanelColumnTouch(previous, applyFinal = true)
             }
         }
+        if (timerTouchIndex >= 0 && timerTouchWindow?.get() !== window) {
+            timerTouchWindow?.get()?.let { previous ->
+                finishPanelTimerTouch(previous, applyFinal = false)
+            }
+        }
         if (islandTouchKind != 0 && islandTouchWindow?.get() !== window) {
             clearIslandTouch()
+        }
+        if (timerTouchIndex >= 0 && timerTouchWindow?.get() === window) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    updatePanelTimerTouch(window, event.rawX)
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    updatePanelTimerTouch(window, event.rawX)
+                    finishPanelTimerTouch(window, applyFinal = true)
+                    return true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    finishPanelTimerTouch(window, applyFinal = false)
+                    return true
+                }
+                MotionEvent.ACTION_DOWN -> {
+                    finishPanelTimerTouch(window, applyFinal = true)
+                }
+                else -> return true
+            }
         }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             if (panelTouchStream >= 0) {
@@ -1755,6 +1971,11 @@ object VolumeIslandHook : BaseHook() {
             if (panelColumn != null) {
                 startPanelColumnTouch(window, panelColumn)
                 updatePanelColumnTouch(window, event.rawY)
+                return true
+            }
+            val timerTarget = acceptPanelTimerTouch(window, event.rawX, event.rawY)
+            if (timerTarget != null) {
+                startPanelTimerTouch(window, timerTarget, event.rawX)
                 return true
             }
             if (!isIslandInteractionActive()) return false
@@ -1821,6 +2042,17 @@ object VolumeIslandHook : BaseHook() {
     }
 
     private data class IslandTapTarget(val kind: Int, val view: View)
+
+    private data class PanelTimerTarget(
+        val dnd: Boolean,
+        val container: View,
+        val root: View,
+    )
+
+    private data class PanelColumnTouch(
+        val column: PanelColumn,
+        val root: View,
+    )
 
     private fun findIslandTapTarget(window: View, rawX: Float, rawY: Float): IslandTapTarget? {
         val nativePanelTap = nativeVolumeWindowEnabled()
@@ -3030,7 +3262,7 @@ object VolumeIslandHook : BaseHook() {
                 R.id.volume_panel_dnd_button,
                 panelIntent(app, 0x56301, "toggle_dnd"),
             )
-            val timerMinutes = intArrayOf(0, 30, 60, 120, 480)
+            val timerMinutes = PANEL_TIMER_MINUTES
             val silentBands = intArrayOf(
                 R.id.volume_panel_silent_timer_band_0,
                 R.id.volume_panel_silent_timer_band_1,
@@ -3079,9 +3311,18 @@ object VolumeIslandHook : BaseHook() {
         return views
     }
 
+    private fun cancelPanelTimerTouch() {
+        timerTouchWindow = null
+        timerTouchRoot = null
+        timerTouchIndex = -1
+        timerTouchWatchdog?.let { mainHandler.removeCallbacks(it) }
+        timerTouchWatchdog = null
+    }
+
     private fun cancelIsland() {
         val context = appContext ?: return
         mainHandler.post {
+            cancelPanelTimerTouch()
             stopBarAnimation()
             clearModeFeedback()
             animatedBarPercent = -1f

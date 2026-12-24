@@ -1468,4 +1468,7 @@
     <string name="update_collapse">收起详情</string>
     <string name="update_history_source">版本历史来自 GitHub Releases</string>
     <string name="volume_panel_timer_hint">滑动定时</string>
+    <string name="volume_panel_timer_cancel">取消定时</string>
+    <string name="volume_panel_timer_minutes">%1$d 分钟</string>
+    <string name="volume_panel_timer_hours">%1$d 小时</string>
 </resources>

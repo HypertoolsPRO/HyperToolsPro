@@ -1462,4 +1462,7 @@
     <string name="update_collapse">Hide details</string>
     <string name="update_history_source">Version history is loaded from GitHub Releases.</string>
     <string name="volume_panel_timer_hint">Slide to set timer</string>
+    <string name="volume_panel_timer_cancel">Cancel timer</string>
+    <string name="volume_panel_timer_minutes">%1$d min</string>
+    <string name="volume_panel_timer_hours">%1$d hr</string>
 </resources>
