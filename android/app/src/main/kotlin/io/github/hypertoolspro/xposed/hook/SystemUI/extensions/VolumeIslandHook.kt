@@ -100,6 +100,7 @@ object VolumeIslandHook : BaseHook() {
     private const val VOLUME_ISLAND_MARKER = "\u200B"
     private const val VOLUME_DND_GAP_DP = 8f
     private const val VOLUME_ISLAND_ICON_SIZE_DP = 23f
+    private const val VOLUME_DND_RIGHT_INSET_DP = 4f
     private const val IMAGE_TEXT_HOLDER_CLASS =
         "miui.systemui.dynamicisland.module.IslandImageTextViewHolder"
     private const val DYNAMIC_ISLAND_WINDOW_CLASS =
@@ -393,14 +394,21 @@ object VolumeIslandHook : BaseHook() {
         clone.id = textId
         clone.layoutParams = layoutParams
         clone.visibility = View.VISIBLE
-        val gap = (VOLUME_DND_GAP_DP * moduleRoot.resources.displayMetrics.density)
-            .roundToInt()
+        val density = moduleRoot.resources.displayMetrics.density
+        val gap = (VOLUME_DND_GAP_DP * density).roundToInt()
+        val rightInset = (VOLUME_DND_RIGHT_INSET_DP * density).roundToInt()
         clone.setPaddingRelative(
             clone.paddingStart + gap,
             clone.paddingTop,
-            clone.paddingEnd,
+            clone.paddingEnd + rightInset,
             clone.paddingBottom,
         )
+        // Keep the second icon inside the left-area boundary so it cannot
+        // spill into the camera cutout when the island width is constrained.
+        (clone as? ViewGroup)?.let { group ->
+            group.clipChildren = true
+            group.clipToPadding = true
+        }
         clone.setTag(R.id.volume_island_dnd_clone, true)
         clone.setTag(R.id.volume_island_dnd_original, textHost)
         clone.setTag(R.id.volume_island_ringer_container, iconContainer)
@@ -411,6 +419,7 @@ object VolumeIslandHook : BaseHook() {
         moduleRoot.removeView(textHost)
         moduleRoot.requestLayout()
         moduleRoot.invalidate()
+        requestBigIslandWidthUpdate(moduleRoot)
     }
 
     private fun restoreDndClone(clone: View, original: View?) {
@@ -482,11 +491,13 @@ object VolumeIslandHook : BaseHook() {
         val dnd = miuiDndMode(app)
             ?: (filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL)
         val sourceContainer = container.getTag(R.id.volume_island_ringer_container) as? View
-        sourceContainer?.let {
-            resizeVolumeIcon(it)
+        val sourceChanged = sourceContainer?.let {
+            val changed = resizeVolumeIcon(it)
             ensureIconMarginSync(it)
-        }
-        resizeVolumeIcon(container)
+            changed
+        } ?: false
+        val cloneChanged = resizeVolumeIcon(container)
+        if (sourceChanged || cloneChanged) requestBigIslandWidthUpdate(container)
         val sourceImages = ArrayList<ImageView>()
         if (sourceContainer != null) collectImageViews(sourceContainer, sourceImages)
         val targetImages = ArrayList<ImageView>()
@@ -711,6 +722,22 @@ object VolumeIslandHook : BaseHook() {
         }.getOrDefault(false)
     }
 
+    private fun requestBigIslandWidthUpdate(view: View) {
+        view.post {
+            var parent: android.view.ViewParent? = view.parent
+            while (parent is View) {
+                if (parent.javaClass.name == DYNAMIC_ISLAND_CONTENT_CLASS) {
+                    runCatching {
+                        val method = parent.javaClass.getMethod("updateBigIslandViewWidth")
+                        method.invoke(parent)
+                    }
+                    return@post
+                }
+                parent = parent.parent
+            }
+        }
+    }
+
     private fun resizeVolumeIcon(container: View): Boolean {
         val density = container.resources.displayMetrics.density
         val size = (VOLUME_ISLAND_ICON_SIZE_DP * density).roundToInt()
@@ -743,6 +770,7 @@ object VolumeIslandHook : BaseHook() {
             if (params.marginStart != view.width) {
                 params.marginStart = view.width
                 clone.layoutParams = params
+                requestBigIslandWidthUpdate(view)
             }
         }
         source.addOnLayoutChangeListener(listener)
