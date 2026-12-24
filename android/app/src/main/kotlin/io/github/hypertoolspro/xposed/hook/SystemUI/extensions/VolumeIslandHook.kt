@@ -14,6 +14,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.media.AudioManager
@@ -74,6 +75,9 @@ object VolumeIslandHook : BaseHook() {
     private const val PREF_HIDE_STOCK = "pref_volume_island_hide_stock"
     private const val PREF_STOCK_LANDSCAPE = "pref_volume_island_stock_landscape"
     private const val PREF_PANEL = "pref_volume_island_panel"
+    private const val PREF_PANEL_HOST = "pref_volume_island_panel_host"
+    private const val PANEL_HOST_ISLAND = "island"
+    private const val PANEL_HOST_SYSTEM = "system"
     private const val PREF_RINGER_OPTIONS = "pref_volume_island_ringer_options"
     private const val PREF_HIDE_NATIVE_SILENT_DND =
         "pref_volume_island_hide_native_silent_dnd"
@@ -107,11 +111,16 @@ object VolumeIslandHook : BaseHook() {
         "miui.systemui.dynamicisland.window.content.DynamicIslandContentView"
     private const val DYNAMIC_ISLAND_BASE_CONTENT_CLASS =
         "miui.systemui.dynamicisland.window.content.DynamicIslandBaseContentView"
+    private const val DYNAMIC_ISLAND_BACKGROUND_CLASS =
+        "miui.systemui.dynamicisland.DynamicIslandBackgroundView"
     private const val DEVICE_NOTIFICATION_LISTENER_CLASS =
         "com.android.systemui.devicenotification.listener.DeviceNotificationListenerImpl"
     private const val ISLAND_TOUCH_RINGER = 1
     private const val ISLAND_TOUCH_DND = 2
+    private const val ISLAND_TOUCH_PANEL = 3
     private const val ISLAND_INTERACTION_WINDOW_MS = 15_000L
+    private const val STOCK_PANEL_VISIBLE_GRACE_MS = 2_500L
+    private const val FOCUS_BACKGROUND_HIDDEN_GRACE_MS = 1_000L
     private val NATIVE_SILENT_DND_KINDS = setOf(
         "silent_mode_on",
         "silent_mode_off",
@@ -175,6 +184,17 @@ object VolumeIslandHook : BaseHook() {
         Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
     private val hookedExpandedSizeClasses: MutableSet<Class<*>> =
         Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+    private val hookedFocusBackgroundClasses: MutableSet<Class<*>> =
+        Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+    private val backgroundDrawableFields: MutableMap<Class<*>, Field> =
+        Collections.synchronizedMap(WeakHashMap())
+    private var focusBackgroundSuppression: FocusBackgroundSuppression? = null
+    private var focusBackgroundCheckScheduled = false
+    private var stockPanelController: WeakReference<Any>? = null
+    private var forceStockPanelVisibleUntil = 0L
+    private var nativePanelSession = false
+    private var lastPanelHost: String? = null
+    private var volumeIslandArea: WeakReference<View>? = null
     private val hookedNativeSilentDndClasses: MutableSet<Class<*>> =
         Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
     private val hookedDeviceNotificationClasses: MutableSet<Class<*>> =
@@ -184,6 +204,14 @@ object VolumeIslandHook : BaseHook() {
     private var islandTouchKind = 0
     private var islandTouchDownX = 0f
     private var islandTouchDownY = 0f
+    private data class FocusBackgroundSuppression(
+        val background: WeakReference<View>,
+        var panelRoot: WeakReference<View>,
+        var originalDrawable: Drawable?,
+        val transparentDrawable: Drawable,
+        var hiddenSince: Long = 0L,
+    )
+
     private data class PanelColumn(
         val stream: Int,
         val columnId: Int,
@@ -233,10 +261,12 @@ object VolumeIslandHook : BaseHook() {
             PREF_HIDE_STOCK,
             PREF_STOCK_LANDSCAPE,
             PREF_PANEL,
+            PREF_PANEL_HOST,
             PREF_RINGER_OPTIONS,
         ).forEach { key ->
             ConfigManager.addChangeListener(key) { onConfigChanged() }
         }
+        lastPanelHost = panelHost()
         runCatching {
             val method = param.defaultClassLoader
                 .loadClass("android.app.Application")
@@ -257,10 +287,14 @@ object VolumeIslandHook : BaseHook() {
         }
         runCatching {
             hookPanelExpandedSize(module, param.defaultClassLoader)
+            hookFocusBackgroundDrawable(module, param.defaultClassLoader)
             HookUtils.hookDynamicClassLoaders(
                 module,
                 ClassLoader.getSystemClassLoader(),
-            ) { classLoader -> hookPanelExpandedSize(module, classLoader) }
+            ) { classLoader ->
+                hookPanelExpandedSize(module, classLoader)
+                hookFocusBackgroundDrawable(module, classLoader)
+            }
         }.onFailure {
             logError(module, "panel expanded size hook setup failed: ${it.message}")
         }
@@ -307,6 +341,206 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
+    private fun panelHost(): String =
+        ConfigManager.getString(PREF_PANEL_HOST, PANEL_HOST_ISLAND)
+            .ifBlank { PANEL_HOST_ISLAND }
+
+    private fun islandPanelMode(): Boolean =
+        ConfigManager.getBoolean(PREF_ENABLED, false) &&
+            ConfigManager.getBoolean(PREF_PANEL, false) &&
+            panelHost() != PANEL_HOST_SYSTEM
+
+    private fun nativeVolumeWindowEnabled(): Boolean =
+        ConfigManager.getBoolean(PREF_ENABLED, false) &&
+            ConfigManager.getBoolean(PREF_PANEL, false) &&
+            panelHost() == PANEL_HOST_SYSTEM
+
+    private fun isStockPanelForcedVisible(): Boolean =
+        panelHost() == PANEL_HOST_SYSTEM &&
+            SystemClock.uptimeMillis() <= forceStockPanelVisibleUntil
+
+    private fun isStockPanelDialogShowing(): Boolean {
+        val controller = stockPanelController?.get() ?: return false
+        val fields = stockFieldsFor(controller.javaClass) ?: return false
+        val dialog = runCatching {
+            val dialogController = fields.dialogController.get(controller) ?: return@runCatching null
+            fields.dialog.get(dialogController) as? Dialog
+        }.getOrNull() ?: return false
+        return dialog.isShowing
+    }
+
+
+    private fun hookFocusBackgroundDrawable(module: XposedModule, classLoader: ClassLoader) {
+        val backgroundClass = runCatching {
+            classLoader.loadClass(DYNAMIC_ISLAND_BACKGROUND_CLASS)
+        }.getOrNull() ?: return
+        if (!hookedFocusBackgroundClasses.add(backgroundClass)) return
+        val setDrawable = runCatching {
+            backgroundClass.getDeclaredMethod("setDrawable", Drawable::class.java)
+        }.getOrNull() ?: return
+        runCatching {
+            module.profiledHook("VolumeIslandHook", setDrawable).intercept { chain ->
+                val result = chain.proceed()
+                val background = chain.thisObject as? View
+                if (background != null) {
+                    val suppression = focusBackgroundSuppression
+                    if (suppression != null && suppression.background.get() === background) {
+                        val panelRoot = suppression.panelRoot.get()
+                        if (islandPanelMode() && panelRoot != null &&
+                            panelRoot.isShown && panelRoot.isAttachedToWindow
+                        ) {
+                            val current = readBackgroundDrawable(background)
+                            if (current != null &&
+                                current !== suppression.transparentDrawable
+                            ) {
+                                suppression.originalDrawable = current
+                            }
+                            if (current !== suppression.transparentDrawable) {
+                                writeBackgroundDrawable(
+                                    background,
+                                    suppression.transparentDrawable,
+                                )
+                            }
+                        }
+                    }
+                }
+                result
+            }
+        }.onFailure {
+            logError(module, "focus background hook failed: ${it.message}")
+        }
+    }
+
+    private fun suppressFocusBackground(panelRoot: View) {
+        if (!islandPanelMode()) {
+            restoreFocusBackground()
+            return
+        }
+        val background = findFocusBackgroundView(panelRoot) ?: return
+        val current = readBackgroundDrawable(background)
+        val existing = focusBackgroundSuppression
+        if (existing == null || existing.background.get() !== background) {
+            restoreFocusBackground()
+            val marker = ColorDrawable(Color.TRANSPARENT)
+            val suppression = FocusBackgroundSuppression(
+                background = WeakReference(background),
+                panelRoot = WeakReference(panelRoot),
+                originalDrawable = current,
+                transparentDrawable = marker,
+            )
+            focusBackgroundSuppression = suppression
+            if (current !== marker) writeBackgroundDrawable(background, marker)
+        } else {
+            existing.panelRoot = WeakReference(panelRoot)
+            existing.hiddenSince = 0L
+            if (current != null && current !== existing.transparentDrawable) {
+                existing.originalDrawable = current
+            }
+            if (current !== existing.transparentDrawable) {
+                writeBackgroundDrawable(background, existing.transparentDrawable)
+            }
+        }
+        if (!focusBackgroundCheckScheduled) {
+            focusBackgroundCheckScheduled = true
+            mainHandler.postDelayed(focusBackgroundCheck, 400L)
+        }
+    }
+
+    private val focusBackgroundCheck = object : Runnable {
+        override fun run() {
+            val suppression = focusBackgroundSuppression
+            if (suppression == null) {
+                focusBackgroundCheckScheduled = false
+                return
+            }
+            val background = suppression.background.get()
+            if (background == null) {
+                restoreFocusBackground()
+                return
+            }
+            val panelRoot = suppression.panelRoot.get()
+            val visible = panelRoot != null && panelRoot.isShown &&
+                panelRoot.isAttachedToWindow
+            if (!islandPanelMode() || !visible) {
+                if (suppression.hiddenSince == 0L) {
+                    suppression.hiddenSince = SystemClock.uptimeMillis()
+                }
+                if (!islandPanelMode() ||
+                    SystemClock.uptimeMillis() - suppression.hiddenSince >=
+                    FOCUS_BACKGROUND_HIDDEN_GRACE_MS
+                ) {
+                    restoreFocusBackground()
+                    return
+                }
+            } else {
+                suppression.hiddenSince = 0L
+                val current = readBackgroundDrawable(background)
+                if (current != null &&
+                    current !== suppression.transparentDrawable
+                ) {
+                    suppression.originalDrawable = current
+                }
+                if (current !== suppression.transparentDrawable) {
+                    writeBackgroundDrawable(background, suppression.transparentDrawable)
+                }
+            }
+            mainHandler.postDelayed(this, 400L)
+        }
+    }
+
+    private fun restoreFocusBackground() {
+        focusBackgroundCheckScheduled = false
+        mainHandler.removeCallbacks(focusBackgroundCheck)
+        val suppression = focusBackgroundSuppression ?: return
+        focusBackgroundSuppression = null
+        val background = suppression.background.get() ?: return
+        val current = readBackgroundDrawable(background)
+        if (current === suppression.transparentDrawable) {
+            writeBackgroundDrawable(background, suppression.originalDrawable)
+        }
+    }
+
+    private fun findFocusBackgroundView(root: View): View? {
+        var current: View? = root
+        while (current != null) {
+            if (current.javaClass.name == DYNAMIC_ISLAND_BACKGROUND_CLASS ||
+                current.javaClass.simpleName == "DynamicIslandBackgroundView"
+            ) {
+                return current
+            }
+            current = current.parent as? View
+        }
+        return null
+    }
+
+    private fun backgroundDrawableField(view: View): Field? {
+        val type = view.javaClass
+        backgroundDrawableFields[type]?.let { return it }
+        var current: Class<*>? = type
+        while (current != null) {
+            val field = runCatching {
+                current.getDeclaredField("drawable").apply { isAccessible = true }
+            }.getOrNull()
+            if (field != null) {
+                backgroundDrawableFields[type] = field
+                return field
+            }
+            current = current.superclass
+        }
+        return null
+    }
+
+    private fun readBackgroundDrawable(view: View): Drawable? = runCatching {
+        backgroundDrawableField(view)?.get(view) as? Drawable
+    }.getOrNull()
+
+    private fun writeBackgroundDrawable(view: View, drawable: Drawable?) {
+        runCatching {
+            backgroundDrawableField(view)?.set(view, drawable)
+            view.invalidate()
+        }
+    }
+
     private fun hookPanelExpandedSize(module: XposedModule, classLoader: ClassLoader) {
         val base = runCatching {
             classLoader.loadClass(DYNAMIC_ISLAND_BASE_CONTENT_CLASS)
@@ -323,6 +557,11 @@ object VolumeIslandHook : BaseHook() {
                 val owner = chain.thisObject as? View
                 val data = chain.args.getOrNull(2)
                 val panelRoot = runCatching { findVolumePanelRoot(owner, data) }.getOrNull()
+                if (panelRoot != null) {
+                    runCatching { suppressFocusBackground(panelRoot) }
+                } else if (!islandPanelMode()) {
+                    runCatching { restoreFocusBackground() }
+                }
                 val panelHeight = panelRoot?.let {
                     runCatching { expandedPanelHeight(it) }.getOrNull()
                 }
@@ -520,6 +759,9 @@ object VolumeIslandHook : BaseHook() {
         val markers = ArrayList<TextView>()
         collectMarkerTextViews(root, markers)
         for (marker in markers) {
+            findBigIslandAncestor(marker)?.let {
+                volumeIslandArea = WeakReference(it)
+            }
             runCatching { installDndContainer(marker) }
         }
     }
@@ -1357,6 +1599,7 @@ object VolumeIslandHook : BaseHook() {
     private data class IslandTapTarget(val kind: Int, val view: View)
 
     private fun findIslandTapTarget(window: View, rawX: Float, rawY: Float): IslandTapTarget? {
+        val nativePanelTap = nativeVolumeWindowEnabled()
         val clones = ArrayList<View>()
         collectTaggedViews(window, R.id.volume_island_dnd_clone, clones)
         for (clone in clones) {
@@ -1367,9 +1610,22 @@ object VolumeIslandHook : BaseHook() {
                 return IslandTapTarget(ISLAND_TOUCH_DND, clone)
             }
             val ringer = clone.getTag(R.id.volume_island_ringer_container) as? View
-                ?: continue
-            if (ringer.isShown && isPointInside(ringer, rawX, rawY)) {
+            if (ringer != null && ringer.isShown && isPointInside(ringer, rawX, rawY)) {
                 return IslandTapTarget(ISLAND_TOUCH_RINGER, ringer)
+            }
+            if (nativePanelTap) {
+                val bigIsland = findBigIslandAncestor(clone)
+                if (bigIsland != null && bigIsland.isShown &&
+                    isPointInside(bigIsland, rawX, rawY)
+                ) {
+                    return IslandTapTarget(ISLAND_TOUCH_PANEL, bigIsland)
+                }
+            }
+        }
+        if (nativePanelTap) {
+            val area = volumeIslandArea?.get()
+            if (area != null && area.isShown && isPointInside(area, rawX, rawY)) {
+                return IslandTapTarget(ISLAND_TOUCH_PANEL, area)
             }
         }
         return null
@@ -1502,6 +1758,12 @@ object VolumeIslandHook : BaseHook() {
                         }
                     }
                 }
+            }
+            ISLAND_TOUCH_PANEL -> {
+                if (nativeVolumeWindowEnabled()) {
+                    showNativeVolumePanel()
+                }
+                return
             }
         }
         mainHandler.postDelayed(
@@ -1668,8 +1930,30 @@ object VolumeIslandHook : BaseHook() {
             methods.forEach { method ->
                 module.profiledHook("VolumeIslandHook", method).intercept { chain ->
                     val result = chain.proceed()
+                    chain.thisObject?.let {
+                        stockPanelController = WeakReference(it)
+                    }
                     applyStockWindowVisibility(chain.thisObject)
                     result
+                }
+            }
+            runCatching {
+                val dismiss = controller.getMethod("dismissH", Int::class.javaPrimitiveType)
+                module.profiledHook("VolumeIslandHook", dismiss).intercept { chain ->
+                    val result = chain.proceed()
+                    nativePanelSession = false
+                    result
+                }
+            }
+            runCatching {
+                controller.declaredConstructors.forEach { constructor ->
+                    module.profiledHook("VolumeIslandHook", constructor).intercept { chain ->
+                        val result = chain.proceed()
+                        chain.thisObject?.let {
+                            stockPanelController = WeakReference(it)
+                        }
+                        result
+                    }
                 }
             }
             true
@@ -1712,8 +1996,63 @@ object VolumeIslandHook : BaseHook() {
         dialog.window
     }.getOrNull()
 
+    private fun showNativeVolumePanel(): Boolean {
+        if (!nativeVolumeWindowEnabled()) return false
+        val controller = stockPanelController?.get()
+        if (controller == null) {
+            moduleRef?.let { logError(it, "native volume panel controller unavailable") }
+            return false
+        }
+        forceStockPanelVisibleUntil =
+            SystemClock.uptimeMillis() + STOCK_PANEL_VISIBLE_GRACE_MS
+        val shown = runCatching {
+            controller.javaClass
+                .getMethod("showH", Int::class.javaPrimitiveType)
+                .invoke(controller, 0)
+        }
+        if (shown.isFailure) {
+            forceStockPanelVisibleUntil = 0L
+            nativePanelSession = false
+            moduleRef?.let {
+                logError(it, "native volume panel show failed: ${shown.exceptionOrNull()?.message}")
+            }
+            return false
+        }
+        nativePanelSession = true
+        runCatching { applyNativeVolumePanelExpanded(controller) }
+        // Showing the system dialog can go through its lazy re-init path; retry the
+        // expanded state after the dialog's own show animation has settled.
+        mainHandler.postDelayed({
+            if (isStockPanelForcedVisible() && nativeVolumeWindowEnabled()) {
+                runCatching { applyNativeVolumePanelExpanded(controller) }
+            }
+        }, 350L)
+        mainHandler.postDelayed({
+            if (isStockPanelForcedVisible() && nativeVolumeWindowEnabled()) {
+                runCatching { applyNativeVolumePanelExpanded(controller) }
+            }
+        }, 900L)
+        cancelIsland()
+        return true
+    }
+
+    private fun applyNativeVolumePanelExpanded(controller: Any) {
+        controller.javaClass
+            .getMethod(
+                "updateExpandedH",
+                Boolean::class.javaPrimitiveType,
+                Boolean::class.javaPrimitiveType,
+                Boolean::class.javaPrimitiveType,
+            )
+            .invoke(controller, true, false, false)
+    }
+
     private fun shouldHideStock(app: Context): Boolean {
         if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return false
+        // In native-window mode the stock panel stays hidden for ordinary volume
+        // changes, but an explicit tap on the volume island must be allowed to show
+        // and expand it. Keep it visible for the whole native panel session.
+        if (isStockPanelForcedVisible() || nativePanelSession) return false
         if (!ConfigManager.getBoolean(PREF_HIDE_STOCK, false)) return false
         val landscape = app.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         return !(ConfigManager.getBoolean(PREF_STOCK_LANDSCAPE, false) && landscape)
@@ -1793,6 +2132,23 @@ object VolumeIslandHook : BaseHook() {
 
     override fun onConfigChanged() {
         mainHandler.post {
+            val host = panelHost()
+            val previousHost = lastPanelHost
+            lastPanelHost = host
+            if (previousHost != null && previousHost != host) {
+                forceStockPanelVisibleUntil = 0L
+                nativePanelSession = false
+                stockPanelController?.get()?.let { controller ->
+                    runCatching {
+                        controller.javaClass
+                            .getMethod("dismissH", Int::class.javaPrimitiveType)
+                            .invoke(controller, 0)
+                    }
+                }
+                restoreFocusBackground()
+                cancelIsland()
+                return@post
+            }
             val enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
             if (!enabled) {
                 clearModeFeedback()
@@ -1947,6 +2303,10 @@ object VolumeIslandHook : BaseHook() {
     }
 
     private fun postAnimatedVolume(context: Context, requestedStream: Int) {
+        if (nativePanelSession && !isStockPanelDialogShowing()) {
+            nativePanelSession = false
+        }
+        if (nativePanelSession) return
         if (panelSliderDragging) return
         val app = context.applicationContext ?: context
         val audioManager = app.getSystemService(AudioManager::class.java) ?: return
@@ -2044,6 +2404,10 @@ object VolumeIslandHook : BaseHook() {
         barProgressOverride: Int? = null,
         reusePanel: Boolean = false,
     ) {
+        if (nativePanelSession && !isStockPanelDialogShowing()) {
+            nativePanelSession = false
+        }
+        if (nativePanelSession) return
         if (panelSliderDragging) return
         val app = context.applicationContext ?: context
         val audioManager = app.getSystemService(AudioManager::class.java) ?: return
@@ -2059,6 +2423,8 @@ object VolumeIslandHook : BaseHook() {
         val hideStock = ConfigManager.getBoolean(PREF_HIDE_STOCK, false)
         val stockLandscape = ConfigManager.getBoolean(PREF_STOCK_LANDSCAPE, false)
         val panel = ConfigManager.getBoolean(PREF_PANEL, false)
+        val panelHostMode = panelHost()
+        val useModulePanel = panel && panelHostMode != PANEL_HOST_SYSTEM
         val ringerOptions = ConfigManager.getBoolean(PREF_RINGER_OPTIONS, true)
         if (hideStock && stockLandscape &&
             app.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -2119,7 +2485,6 @@ object VolumeIslandHook : BaseHook() {
             else -> 1
         }
         val bypassScene = priorityValue == "max"
-        val useModulePanel = panel
         val currentPanelKey = if (useModulePanel) {
             PanelCacheKey(
                 mediaPercent = percentForStream(audioManager, AudioManager.STREAM_MUSIC),
