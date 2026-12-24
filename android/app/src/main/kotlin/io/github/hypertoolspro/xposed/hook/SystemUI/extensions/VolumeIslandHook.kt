@@ -12,12 +12,26 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Icon
 import android.media.AudioManager
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.DynamicDrawableSpan
+import android.text.style.ImageSpan
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.ViewParent
 import android.view.Window
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.RemoteViews
+import android.widget.TextView
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -32,6 +46,7 @@ import io.github.hypertoolspro.xposed.islanddispatch.IslandDispatcher
 import io.github.hypertoolspro.xposed.islanddispatch.definition.IslandRequest
 import io.github.hypertoolspro.xposed.log
 import io.github.hypertoolspro.xposed.logError
+import io.github.hypertoolspro.xposed.utils.HookUtils
 import io.github.hypertoolspro.xposed.utils.moduleContext
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
@@ -39,6 +54,7 @@ import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -80,6 +96,17 @@ object VolumeIslandHook : BaseHook() {
     private const val EXTRA_PANEL_PAGE = "panel_page"
     private const val EXTRA_PANEL_RINGER = "panel_ringer"
     private const val STOCK_VOLUME_PANEL_CLASS = "com.android.systemui.miui.volume.VolumePanelViewController"
+    private const val DND_ON_MARKER = "\u263E"
+    private const val DND_OFF_MARKER = "\u263D"
+    private const val DYNAMIC_ISLAND_WINDOW_CLASS =
+        "miui.systemui.dynamicisland.window.DynamicIslandWindowView"
+    private const val DYNAMIC_ISLAND_CONTENT_CLASS =
+        "miui.systemui.dynamicisland.window.content.DynamicIslandContentView"
+    private const val BASE_ISLAND_HOLDER_CLASS =
+        "miui.systemui.dynamicisland.module.BaseIslandModuleViewHolder"
+    private const val ISLAND_TOUCH_RINGER = 1
+    private const val ISLAND_TOUCH_DND = 2
+    private const val ISLAND_INTERACTION_WINDOW_MS = 15_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val volumeBarCache = LruCache<String, Icon>(48)
@@ -105,6 +132,17 @@ object VolumeIslandHook : BaseHook() {
     private var hiddenStockFlags = 0
     private val hookedStockLoaders: MutableMap<ClassLoader, Boolean> =
         Collections.synchronizedMap(WeakHashMap())
+    private val hookedIslandWindows: MutableSet<Class<*>> =
+        Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+    private val hookedIslandContents: MutableSet<Class<*>> =
+        Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+    private val hookedIslandHolders: MutableSet<Class<*>> =
+        Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+    private var islandTouchWindow: WeakReference<View>? = null
+    private var islandTouchTarget: WeakReference<View>? = null
+    private var islandTouchKind = 0
+    private var islandTouchDownX = 0f
+    private var islandTouchDownY = 0f
 
     override fun getTag() = TAG
 
@@ -144,6 +182,14 @@ object VolumeIslandHook : BaseHook() {
             initialized = false
             logError(module, "hook failed: ${it.message}")
         }
+        runCatching {
+            HookUtils.hookDynamicClassLoaders(
+                module,
+                ClassLoader.getSystemClassLoader(),
+            ) { classLoader -> hookDynamicIslandUi(module, classLoader) }
+        }.onFailure {
+            logError(module, "dynamic island hook setup failed: ${it.message}")
+        }
     }
 
     private fun hookVolumeController(module: XposedModule, classLoader: ClassLoader) {
@@ -172,6 +218,325 @@ object VolumeIslandHook : BaseHook() {
         }.onFailure {
             logError(module, "volume controller hook unavailable: ${it.message}")
         }
+    }
+
+    private fun hookDynamicIslandUi(module: XposedModule, classLoader: ClassLoader) {
+        runCatching {
+            val windowClass = classLoader.loadClass(DYNAMIC_ISLAND_WINDOW_CLASS)
+            if (hookedIslandWindows.add(windowClass)) {
+                val dispatch = windowClass.getMethod("dispatchTouchEvent", MotionEvent::class.java)
+                module.profiledHook("VolumeIslandHook", dispatch).intercept { chain ->
+                    val event = chain.args.getOrNull(0) as? MotionEvent
+                    val window = chain.thisObject as? View
+                    if (event != null && window != null && handleIslandTouch(window, event)) {
+                        true
+                    } else {
+                        chain.proceed()
+                    }
+                }
+            }
+        }
+
+        runCatching {
+            val contentClass = classLoader.loadClass(DYNAMIC_ISLAND_CONTENT_CLASS)
+            if (hookedIslandContents.add(contentClass)) {
+                val updateNames = setOf(
+                    "setCurrentIslandData",
+                    "onAttachedToWindow",
+                    "showIslandLayout",
+                    "updateBigIslandView",
+                    "updateBigIslandViewWidth",
+                )
+                contentClass.declaredMethods.filter { it.name in updateNames }.forEach { method ->
+                    module.profiledHook("VolumeIslandHook", method).intercept { chain ->
+                        val result = chain.proceed()
+                        val content = chain.thisObject as? View
+                        if (content != null) {
+                            runCatching { applyDndMarkersToContent(content) }
+                            content.post {
+                                if (ConfigManager.getBoolean(PREF_ENABLED, false)) {
+                                    runCatching { applyDndMarkersToContent(content) }
+                                }
+                            }
+                        }
+                        result
+                    }
+                }
+            }
+        }
+
+        runCatching {
+            val holderClass = classLoader.loadClass(BASE_ISLAND_HOLDER_CLASS)
+            if (hookedIslandHolders.add(holderClass)) {
+                holderClass.declaredMethods
+                    .filter { it.name == "setFont" || it.name == "setFixedFont" }
+                    .forEach { method ->
+                        val textIndex = method.parameterTypes.indexOf(TextView::class.java)
+                        if (textIndex < 0) return@forEach
+                        module.profiledHook("VolumeIslandHook", method).intercept { chain ->
+                            val result = chain.proceed()
+                            (chain.args.getOrNull(textIndex) as? TextView)?.let(::applyDndMarkerIcon)
+                            result
+                        }
+                    }
+            }
+        }
+    }
+
+    private fun applyDndMarkersToContent(content: View) {
+        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
+        val bigIsland = runCatching {
+            content.javaClass.getMethod("getBigIslandView").invoke(content) as? View
+        }.getOrNull() ?: return
+        applyDndMarkers(bigIsland)
+    }
+
+    private fun applyDndMarkers(root: View) {
+        when (root) {
+            is TextView -> applyDndMarkerIcon(root)
+            is ViewGroup -> {
+                for (index in 0 until root.childCount) {
+                    applyDndMarkers(root.getChildAt(index))
+                }
+            }
+        }
+    }
+
+    private fun applyDndMarkerIcon(textView: TextView) {
+        val current = textView.text ?: return
+        val marker = when (current.toString().trim()) {
+            DND_ON_MARKER -> DND_ON_MARKER
+            DND_OFF_MARKER -> DND_OFF_MARKER
+            else -> return
+        }
+        if (current is Spanned &&
+            current.getSpans(0, current.length, ImageSpan::class.java).isNotEmpty()
+        ) {
+            return
+        }
+        val app = appContext ?: return
+        val module = app.moduleContext()
+        val drawable = module.getDrawable(
+            if (marker == DND_ON_MARKER) {
+                R.drawable.ic_volume_island_dnd
+            } else {
+                R.drawable.ic_volume_island_dnd_off
+            },
+        )?.mutate() ?: return
+        val density = module.resources.displayMetrics.density
+        val sourceSize = textView.textSize.takeIf { it > 0f } ?: (18f * density)
+        val size = (sourceSize * 0.85f).roundToInt().coerceAtLeast(1)
+        drawable.setTint(textView.currentTextColor.takeUnless { it == 0 } ?: Color.WHITE)
+        drawable.setBounds(0, 0, size, size)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        drawable.draw(Canvas(bitmap))
+        val span = ImageSpan(
+            BitmapDrawable(textView.resources, bitmap),
+            DynamicDrawableSpan.ALIGN_CENTER,
+        )
+        val spannable = SpannableString(marker).apply {
+            setSpan(span, 0, marker.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        textView.text = spannable
+        textView.requestLayout()
+    }
+
+    private fun clearIslandTouch() {
+        islandTouchWindow = null
+        islandTouchTarget = null
+        islandTouchKind = 0
+    }
+
+    private fun isIslandInteractionActive(): Boolean {
+        return ConfigManager.getBoolean(PREF_ENABLED, false) &&
+            lastShownAt > 0L &&
+            SystemClock.uptimeMillis() - lastShownAt <= ISLAND_INTERACTION_WINDOW_MS
+    }
+
+    private fun handleIslandTouch(window: View, event: MotionEvent): Boolean {
+        if (islandTouchKind != 0 && islandTouchWindow?.get() !== window) {
+            clearIslandTouch()
+        }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            clearIslandTouch()
+            if (!isIslandInteractionActive()) return false
+            val target = findIslandTapTarget(window, event.rawX, event.rawY) ?: return false
+            islandTouchWindow = WeakReference(window)
+            islandTouchTarget = WeakReference(target.view)
+            islandTouchKind = target.kind
+            islandTouchDownX = event.rawX
+            islandTouchDownY = event.rawY
+            return true
+        }
+        if (islandTouchKind == 0 || islandTouchWindow?.get() !== window) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_CANCEL -> {
+                clearIslandTouch()
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                val kind = islandTouchKind
+                val target = islandTouchTarget?.get()
+                val slop = ViewConfiguration.get(window.context).scaledTouchSlop
+                val withinSlop = abs(event.rawX - islandTouchDownX) <= slop &&
+                    abs(event.rawY - islandTouchDownY) <= slop
+                val inside = target != null && isPointInside(target, event.rawX, event.rawY)
+                clearIslandTouch()
+                if (target != null && inside && withinSlop) {
+                    target.performHapticFeedback(
+                        android.view.HapticFeedbackConstants.CONFIRM,
+                    )
+                    triggerIslandStateToggle(window.context, kind)
+                }
+                return true
+            }
+            else -> return true
+        }
+    }
+
+    private data class IslandTapTarget(val kind: Int, val view: View)
+
+    private fun findIslandTapTarget(window: View, rawX: Float, rawY: Float): IslandTapTarget? {
+        val markers = ArrayList<TextView>()
+        collectMarkerTextViews(window, markers)
+        val x = rawX.toInt()
+        val y = rawY.toInt()
+        for (marker in markers) {
+            if (!marker.isShown) continue
+            val bigIsland = findBigIslandAncestor(marker) ?: continue
+            if (!bigIsland.isShown) continue
+            val markerRect = Rect()
+            if (marker.getGlobalVisibleRect(markerRect) && markerRect.contains(x, y)) {
+                return IslandTapTarget(ISLAND_TOUCH_DND, marker)
+            }
+            val icon = findLeftIslandIcon(bigIsland, marker) ?: continue
+            val iconRect = Rect()
+            if (icon.getGlobalVisibleRect(iconRect) && iconRect.contains(x, y)) {
+                return IslandTapTarget(ISLAND_TOUCH_RINGER, icon)
+            }
+        }
+        return null
+    }
+
+    private fun collectMarkerTextViews(root: View, out: MutableList<TextView>) {
+        if (root is TextView) {
+            val value = root.text?.toString()?.trim()
+            if (value == DND_ON_MARKER || value == DND_OFF_MARKER) out += root
+        }
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                collectMarkerTextViews(root.getChildAt(index), out)
+            }
+        }
+    }
+
+    private fun findBigIslandAncestor(view: View): View? {
+        var parent: ViewParent? = view.parent
+        while (parent is View) {
+            if (parent.javaClass.name.contains("BigIslandView")) return parent
+            parent = parent.parent
+        }
+        return null
+    }
+
+    private fun findLeftIslandIcon(bigIsland: View, marker: View): ImageView? {
+        val area = findLeftIslandArea(marker)
+        if (area != null) {
+            val images = ArrayList<ImageView>()
+            collectImageViews(area, images)
+            images.firstOrNull { it.isShown && it.width > 0 && it.height > 0 }?.let { return it }
+        }
+        val markerRect = Rect()
+        if (!marker.getGlobalVisibleRect(markerRect)) return null
+        val images = ArrayList<ImageView>()
+        collectImageViews(bigIsland, images)
+        return images
+            .filter { it.isShown }
+            .mapNotNull { image ->
+                val rect = Rect()
+                if (image.getGlobalVisibleRect(rect) &&
+                    rect.centerX() < markerRect.centerX()
+                ) {
+                    image to abs(rect.centerY() - markerRect.centerY())
+                } else {
+                    null
+                }
+            }
+            .minByOrNull { it.second }
+            ?.first
+    }
+
+    private fun findLeftIslandArea(view: View): View? {
+        var parent = view.parent
+        while (parent is ViewGroup) {
+            if (parent is FrameLayout) {
+                val container = parent.parent as? LinearLayout
+                if (container != null && container.childCount == 3) {
+                    val middle = container.getChildAt(1)
+                    if (middle is FrameLayout && middle.childCount == 0) {
+                        if (container.getChildAt(0) === parent) return parent
+                        if (container.getChildAt(2) === parent) return null
+                    }
+                }
+            }
+            parent = parent.parent
+        }
+        return null
+    }
+
+    private fun collectImageViews(root: View, out: MutableList<ImageView>) {
+        if (root is ImageView) out += root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                collectImageViews(root.getChildAt(index), out)
+            }
+        }
+    }
+
+    private fun isPointInside(view: View, rawX: Float, rawY: Float): Boolean {
+        val rect = Rect()
+        return view.getGlobalVisibleRect(rect) &&
+            rect.contains(rawX.toInt(), rawY.toInt())
+    }
+
+    private fun triggerIslandStateToggle(context: Context, kind: Int) {
+        val app = context.applicationContext ?: context
+        when (kind) {
+            ISLAND_TOUCH_RINGER -> {
+                val audio = app.getSystemService(AudioManager::class.java) ?: return
+                val next = if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                    AudioManager.RINGER_MODE_SILENT
+                } else {
+                    AudioManager.RINGER_MODE_NORMAL
+                }
+                runCatching { audio.setRingerMode(next) }
+            }
+            ISLAND_TOUCH_DND -> {
+                val notificationManager =
+                    app.getSystemService(NotificationManager::class.java) ?: return
+                val current = runCatching {
+                    notificationManager.currentInterruptionFilter
+                }.getOrDefault(0)
+                val next =
+                    if (current == 0 || current == NotificationManager.INTERRUPTION_FILTER_ALL) {
+                        NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                    } else {
+                        NotificationManager.INTERRUPTION_FILTER_ALL
+                    }
+                runCatching { notificationManager.setInterruptionFilter(next) }
+                    .onFailure { error ->
+                        moduleRef?.let { logError(it, "DND toggle failed: ${error.message}") }
+                    }
+            }
+        }
+        mainHandler.postDelayed(
+            {
+                val context = appContext ?: return@postDelayed
+                val stream = lastStreamType.takeIf { it in 0..12 } ?: AudioManager.STREAM_MUSIC
+                postVolume(context, stream, forceRefresh = true)
+            },
+            60L,
+        )
     }
 
     private fun hookClassLoaderDiscovery(module: XposedModule, base: ClassLoader) {
@@ -214,6 +579,7 @@ object VolumeIslandHook : BaseHook() {
     }
 
     private fun tryHookStockWindowLoader(module: XposedModule, loader: ClassLoader): Boolean {
+        HookUtils.discoverPluginLoader(module, loader)
         if (hookedStockLoaders.containsKey(loader)) return true
         val controller = runCatching { loader.loadClass(STOCK_VOLUME_PANEL_CLASS) }.getOrNull()
             ?: return false
@@ -576,12 +942,9 @@ object VolumeIslandHook : BaseHook() {
         val percentText = moduleContext.getString(R.string.volume_island_percent, percent)
         val ringerIcon = Icon.createWithResource(
             MODULE_PACKAGE,
-            when {
-                dnd -> R.drawable.ic_volume_island_dnd
-                ringing -> R.drawable.ic_volume_island_ringing
-                else -> R.drawable.ic_volume_island_silent
-            },
+            if (ringing) R.drawable.ic_volume_island_ringing else R.drawable.ic_volume_island_silent,
         )
+        val dndMarker = if (dnd) DND_ON_MARKER else DND_OFF_MARKER
         // HyperIsland draws the island's bar horizontally (72x24) and only
         // uses moduleBarStyle for the expanded module panel.
         val barIcon = volumeBarIcon(percent, false)
@@ -626,6 +989,7 @@ object VolumeIslandHook : BaseHook() {
                 IslandRequest(
                     title = stateLabel,
                     content = if (showPercent) percentText else "",
+                    bigIslandLeftTitle = dndMarker,
                     // HyperIsland's island uses the ringer/status icon on the
                     // left, the state text, and the bar on the right. The
                     // expanded panel is a separate RemoteViews slot.

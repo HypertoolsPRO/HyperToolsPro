@@ -164,7 +164,7 @@ internal object IslandDispatcherNotifier {
                             PicInfo(type = 1, pic = "key_island_icon")
                         },
                         textInfo = TextInfo(
-                            title = request.title,
+                            title = request.bigIslandLeftTitle ?: request.title,
                             narrowFont = request.showLeftNarrowFont,
                             showHighlightColor = request.showLeftHighlightColor,
                         ).takeUnless { request.notifId == PET_ISLAND_NOTIFICATION_ID && request.title.isBlank() },
