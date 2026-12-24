@@ -98,7 +98,8 @@ object VolumeIslandHook : BaseHook() {
     private const val EXTRA_PANEL_RINGER = "panel_ringer"
     private const val STOCK_VOLUME_PANEL_CLASS = "com.android.systemui.miui.volume.VolumePanelViewController"
     private const val VOLUME_ISLAND_MARKER = "\u200B"
-    private const val VOLUME_DND_GAP_DP = 6f
+    private const val VOLUME_DND_GAP_DP = 12f
+    private const val VOLUME_ISLAND_ICON_SIZE_DP = 26f
     private const val IMAGE_TEXT_HOLDER_CLASS =
         "miui.systemui.dynamicisland.module.IslandImageTextViewHolder"
     private const val DYNAMIC_ISLAND_WINDOW_CLASS =
@@ -481,6 +482,11 @@ object VolumeIslandHook : BaseHook() {
         val dnd = miuiDndMode(app)
             ?: (filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL)
         val sourceContainer = container.getTag(R.id.volume_island_ringer_container) as? View
+        sourceContainer?.let {
+            resizeVolumeIcon(it)
+            ensureIconMarginSync(it)
+        }
+        resizeVolumeIcon(container)
         val sourceImages = ArrayList<ImageView>()
         if (sourceContainer != null) collectImageViews(sourceContainer, sourceImages)
         val targetImages = ArrayList<ImageView>()
@@ -703,6 +709,44 @@ object VolumeIslandHook : BaseHook() {
             method.invoke(null, context, enabled, "volume_island")
             true
         }.getOrDefault(false)
+    }
+
+    private fun resizeVolumeIcon(container: View): Boolean {
+        val density = container.resources.displayMetrics.density
+        val size = (VOLUME_ISLAND_ICON_SIZE_DP * density).roundToInt()
+        val images = ArrayList<ImageView>()
+        collectImageViews(container, images)
+        var changed = false
+        for (image in images) {
+            if (image.visibility != View.VISIBLE || image.drawable == null) continue
+            val params = image.layoutParams ?: continue
+            if (params.width != size || params.height != size) {
+                params.width = size
+                params.height = size
+                image.layoutParams = params
+                changed = true
+            }
+        }
+        if (changed) container.requestLayout()
+        return changed
+    }
+
+    private fun ensureIconMarginSync(source: View) {
+        if (source.getTag(R.id.volume_island_icon_margin_listener) != null) return
+        val listener = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            val parent = view.parent as? ViewGroup ?: return@OnLayoutChangeListener
+            val clone = findTaggedView(parent, R.id.volume_island_dnd_clone) as? View
+                ?: return@OnLayoutChangeListener
+            if (view.width <= 0) return@OnLayoutChangeListener
+            val params = clone.layoutParams as? ViewGroup.MarginLayoutParams
+                ?: return@OnLayoutChangeListener
+            if (params.marginStart != view.width) {
+                params.marginStart = view.width
+                clone.layoutParams = params
+            }
+        }
+        source.addOnLayoutChangeListener(listener)
+        source.setTag(R.id.volume_island_icon_margin_listener, listener)
     }
 
     private fun collectTaggedViews(root: View, tagKey: Int, out: MutableList<View>) {
