@@ -98,8 +98,8 @@ object VolumeIslandHook : BaseHook() {
     private const val EXTRA_PANEL_RINGER = "panel_ringer"
     private const val STOCK_VOLUME_PANEL_CLASS = "com.android.systemui.miui.volume.VolumePanelViewController"
     private const val VOLUME_ISLAND_MARKER = "\u200B"
-    private const val VOLUME_DND_GAP_DP = 12f
-    private const val VOLUME_ISLAND_ICON_SIZE_DP = 26f
+    private const val VOLUME_DND_GAP_DP = 8f
+    private const val VOLUME_ISLAND_ICON_SIZE_DP = 23f
     private const val IMAGE_TEXT_HOLDER_CLASS =
         "miui.systemui.dynamicisland.module.IslandImageTextViewHolder"
     private const val DYNAMIC_ISLAND_WINDOW_CLASS =
