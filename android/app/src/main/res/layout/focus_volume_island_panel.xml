@@ -17,7 +17,9 @@
         android:paddingStart="16dp"
         android:paddingTop="18dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="18dp">
+        android:paddingBottom="18dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
     <LinearLayout
         android:id="@+id/volume_panel_columns"
@@ -203,7 +205,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:orientation="vertical">
+        android:orientation="vertical"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
         <LinearLayout
             android:id="@+id/volume_panel_silent_row"
@@ -211,7 +215,9 @@
             android:layout_height="56dp"
 
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <FrameLayout
                 android:id="@+id/volume_panel_silent_button"
@@ -241,22 +247,48 @@
                             android:layout_width="152dp"
                             android:layout_height="56dp"
                             android:layout_marginStart="12dp"
-                            android:background="@drawable/volume_panel_pill">
+                            android:clipChildren="false"
+                            android:clipToPadding="false">
 
-                            <TextView
-                                android:id="@+id/volume_panel_silent_timer_text"
+                            <FrameLayout
+                                android:id="@+id/volume_panel_silent_timer_track"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
-                                android:fontFamily="sans-serif-medium"
-                                android:gravity="center"
-                                android:text="@string/volume_panel_timer_hint"
-                                android:textColor="#FFFFFFFF"
-                                android:textSize="16sp" />
+                                android:background="@drawable/volume_panel_pill"
+                                android:clipChildren="true"
+                                android:clipToOutline="true">
 
-                                            <LinearLayout
-                                                android:layout_width="match_parent"
-                                                android:layout_height="match_parent"
-                                                android:orientation="horizontal">
+                                <ImageView
+                                    android:id="@+id/volume_panel_silent_timer_ticks"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:scaleType="fitXY"
+                                    android:src="@drawable/volume_panel_timer_ticks"
+                                    android:visibility="gone" />
+
+                                <ImageView
+                                    android:id="@+id/volume_panel_silent_timer_fill"
+                                    android:layout_width="0dp"
+                                    android:layout_height="match_parent"
+                                    android:layout_gravity="start"
+                                    android:scaleType="fitXY"
+                                    android:src="@drawable/volume_panel_timer_fill"
+                                    android:visibility="gone" />
+
+                                <TextView
+                                    android:id="@+id/volume_panel_silent_timer_text"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:gravity="center"
+                                    android:text="@string/volume_panel_timer_hint"
+                                    android:textColor="#FFFFFFFF"
+                                    android:textSize="16sp" />
+
+                                                <LinearLayout
+                                                    android:layout_width="match_parent"
+                                                    android:layout_height="match_parent"
+                                                    android:orientation="horizontal">
                                                     <ImageView
                                                         android:id="@+id/volume_panel_silent_timer_band_0"
                                                         android:layout_width="0dp"
@@ -282,7 +314,47 @@
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                            </LinearLayout>
+                                                </LinearLayout>
+                            </FrameLayout>
+
+                            <ImageView
+                                android:id="@+id/volume_panel_silent_timer_thumb"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="bottom|start"
+                                android:scaleType="fitXY"
+                                android:src="@drawable/volume_panel_timer_thumb"
+                                android:visibility="gone" />
+
+                            <LinearLayout
+                                android:id="@+id/volume_panel_silent_timer_tooltip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="top|start"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:id="@+id/volume_panel_silent_timer_tooltip_text"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/volume_panel_timer_tooltip_bg"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:paddingStart="12dp"
+                                    android:paddingTop="6dp"
+                                    android:paddingEnd="12dp"
+                                    android:paddingBottom="6dp"
+                                    android:textColor="#FFFFFFFF"
+                                    android:textSize="14sp" />
+
+                                <ImageView
+                                    android:id="@+id/volume_panel_silent_timer_tooltip_arrow"
+                                    android:layout_width="12dp"
+                                    android:layout_height="6dp"
+                                    android:scaleType="fitXY"
+                                    android:src="@drawable/volume_panel_timer_tooltip_arrow" />
+                            </LinearLayout>
                         </FrameLayout>
         </LinearLayout>
 
@@ -292,7 +364,9 @@
             android:layout_height="56dp"
             android:layout_marginTop="10dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <FrameLayout
                 android:id="@+id/volume_panel_dnd_button"
@@ -322,22 +396,48 @@
                             android:layout_width="152dp"
                             android:layout_height="56dp"
                             android:layout_marginStart="12dp"
-                            android:background="@drawable/volume_panel_pill">
+                            android:clipChildren="false"
+                            android:clipToPadding="false">
 
-                            <TextView
-                                android:id="@+id/volume_panel_dnd_timer_text"
+                            <FrameLayout
+                                android:id="@+id/volume_panel_dnd_timer_track"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
-                                android:fontFamily="sans-serif-medium"
-                                android:gravity="center"
-                                android:text="@string/volume_panel_timer_hint"
-                                android:textColor="#FFFFFFFF"
-                                android:textSize="16sp" />
+                                android:background="@drawable/volume_panel_pill"
+                                android:clipChildren="true"
+                                android:clipToOutline="true">
 
-                                            <LinearLayout
-                                                android:layout_width="match_parent"
-                                                android:layout_height="match_parent"
-                                                android:orientation="horizontal">
+                                <ImageView
+                                    android:id="@+id/volume_panel_dnd_timer_ticks"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:scaleType="fitXY"
+                                    android:src="@drawable/volume_panel_timer_ticks"
+                                    android:visibility="gone" />
+
+                                <ImageView
+                                    android:id="@+id/volume_panel_dnd_timer_fill"
+                                    android:layout_width="0dp"
+                                    android:layout_height="match_parent"
+                                    android:layout_gravity="start"
+                                    android:scaleType="fitXY"
+                                    android:src="@drawable/volume_panel_timer_fill"
+                                    android:visibility="gone" />
+
+                                <TextView
+                                    android:id="@+id/volume_panel_dnd_timer_text"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:gravity="center"
+                                    android:text="@string/volume_panel_timer_hint"
+                                    android:textColor="#FFFFFFFF"
+                                    android:textSize="16sp" />
+
+                                                <LinearLayout
+                                                    android:layout_width="match_parent"
+                                                    android:layout_height="match_parent"
+                                                    android:orientation="horizontal">
                                                     <ImageView
                                                         android:id="@+id/volume_panel_dnd_timer_band_0"
                                                         android:layout_width="0dp"
@@ -363,7 +463,47 @@
                                                         android:layout_width="0dp"
                                                         android:layout_height="match_parent"
                                                         android:layout_weight="1" />
-                                            </LinearLayout>
+                                                </LinearLayout>
+                            </FrameLayout>
+
+                            <ImageView
+                                android:id="@+id/volume_panel_dnd_timer_thumb"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="bottom|start"
+                                android:scaleType="fitXY"
+                                android:src="@drawable/volume_panel_timer_thumb"
+                                android:visibility="gone" />
+
+                            <LinearLayout
+                                android:id="@+id/volume_panel_dnd_timer_tooltip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="top|start"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:id="@+id/volume_panel_dnd_timer_tooltip_text"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/volume_panel_timer_tooltip_bg"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:paddingStart="12dp"
+                                    android:paddingTop="6dp"
+                                    android:paddingEnd="12dp"
+                                    android:paddingBottom="6dp"
+                                    android:textColor="#FFFFFFFF"
+                                    android:textSize="14sp" />
+
+                                <ImageView
+                                    android:id="@+id/volume_panel_dnd_timer_tooltip_arrow"
+                                    android:layout_width="12dp"
+                                    android:layout_height="6dp"
+                                    android:scaleType="fitXY"
+                                    android:src="@drawable/volume_panel_timer_tooltip_arrow" />
+                            </LinearLayout>
                         </FrameLayout>
         </LinearLayout>
     </LinearLayout>
