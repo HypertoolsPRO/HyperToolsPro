@@ -84,15 +84,11 @@ object VolumeIslandHook : BaseHook() {
         "pref_volume_island_hide_native_silent_dnd"
     private const val NOTIF_ID = 0x564F4C55
     private const val ISLAND_TIMEOUT_SECONDS = 7
-    private const val RECENT_REFRESH_MS = 6_000L
     private const val MODE_FEEDBACK_DURATION_MS = 2_000L
     private const val BAR_ANIMATION_FRAME_MS = 16L
     private const val BAR_ANIMATION_DURATION_MS = 140L
-    private const val ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
     private const val ACTION_RINGER_MODE_CHANGED = "android.media.RINGER_MODE_CHANGED"
     private const val ACTION_INTERRUPTION_FILTER_CHANGED = "android.app.action.INTERRUPTION_FILTER_CHANGED"
-    private const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
-    private const val EXTRA_VOLUME_STREAM_VALUE = "android.media.EXTRA_VOLUME_STREAM_VALUE"
     private const val ACTION_SILENT_TIMER_OFF =
         "com.android.settings.silentmode.COUNT_DOWN_TURN_OFF"
     private const val PREF_SILENT_TIMER_SECONDS = "slient_last_count_down_time"
@@ -231,7 +227,6 @@ object VolumeIslandHook : BaseHook() {
     private var dndTimerEndRunnable: Runnable? = null
     private var silentTimerGeneration = 0L
     private var dndTimerGeneration = 0L
-    private val lastStreamVolumes = IntArray(13) { -1 }
     private var timerTickerWindow: WeakReference<View>? = null
     private var timerTickerScheduled = false
     private var timerTickerRetries = 0
@@ -327,7 +322,6 @@ object VolumeIslandHook : BaseHook() {
                 if (app != null && !registered) initialize(app, module)
                 result
             }
-            hookVolumeController(module, param.defaultClassLoader)
             hookClassLoaderDiscovery(module, param.defaultClassLoader)
             hookStockClassLoad(module, param.defaultClassLoader)
             log(module) { "hooked Application.onCreate" }
@@ -360,39 +354,6 @@ object VolumeIslandHook : BaseHook() {
             hookDeviceNotificationIsland(module, param.defaultClassLoader)
         }.onFailure {
             logError(module, "device notification island hook failed: ${it.message}")
-        }
-    }
-
-    private fun hookVolumeController(module: XposedModule, classLoader: ClassLoader) {
-        runCatching {
-            val controller = classLoader.loadClass("com.android.systemui.volume.VolumeDialogControllerImpl")
-            val method = controller.declaredMethods.firstOrNull { candidate ->
-                candidate.name == "onVolumeChangedW" &&
-                    candidate.parameterCount in 2..3 &&
-                    candidate.parameterTypes.getOrNull(0) == Int::class.java &&
-                    candidate.parameterTypes.getOrNull(1) == Int::class.java
-            } ?: return@runCatching
-            module.profiledHook("VolumeIslandHook", method).intercept { chain ->
-                val result = chain.proceed()
-                val stream = chain.args.getOrNull(0) as? Int
-                if (stream != null && stream in 0..12) {
-                    mainHandler.post {
-                        val context = appContext
-                        if (context != null) {
-                            val changed = consumeStreamVolumeChange(context, stream)
-                            if (changed &&
-                                ConfigManager.getBoolean(PREF_ENABLED, false)
-                            ) {
-                                postAnimatedVolume(context, stream)
-                            }
-                        }
-                    }
-                }
-                result
-            }
-            log(module) { "hooked VolumeDialogControllerImpl.onVolumeChangedW" }
-        }.onFailure {
-            logError(module, "volume controller hook unavailable: ${it.message}")
         }
     }
 
@@ -2849,21 +2810,26 @@ object VolumeIslandHook : BaseHook() {
             if (stockFieldsFor(controller) == null) {
                 throw NoSuchFieldException("volume panel dialog fields")
             }
-            val methods = buildList {
-                runCatching { controller.getMethod("showH", Int::class.java) }
-                    .getOrNull()?.let(::add)
-                runCatching {
-                    controller.getDeclaredMethod("showVolumePanelH", Int::class.java)
-                        .apply { isAccessible = true }
-                }.getOrNull()?.let(::add)
-            }.distinct()
-            methods.forEach { method ->
+            val showH = runCatching {
+                controller.getMethod("showH", Int::class.java)
+            }.getOrNull()
+            val showVolumePanelH = runCatching {
+                controller.getDeclaredMethod("showVolumePanelH", Int::class.java)
+                    .apply { isAccessible = true }
+            }.getOrNull()
+            buildList {
+                showH?.let { add(it to true) }
+                showVolumePanelH?.let { add(it to (showH == null)) }
+            }.distinct().forEach { (method, mirrorIsland) ->
                 module.profiledHook("VolumeIslandHook", method).intercept { chain ->
                     val result = chain.proceed()
                     chain.thisObject?.let {
                         stockPanelController = WeakReference(it)
                     }
                     applyStockWindowVisibility(chain.thisObject)
+                    if (mirrorIsland) {
+                        mirrorOfficialVolumePanelShow(chain.thisObject)
+                    }
                     result
                 }
             }
@@ -2897,6 +2863,50 @@ object VolumeIslandHook : BaseHook() {
         val window = stockWindowOf(host) ?: return
         val app = appContext ?: return
         if (shouldHideStock(app)) hideStockWindow(window) else restoreHiddenStockWindow(window)
+    }
+
+    /**
+     * The volume island must follow the stock volume bar's own show decisions:
+     * it is summoned from the stock panel's showH path and nowhere else. The
+     * stock panel already evaluated the controller's SHOW_UI request; the flags
+     * below only exclude the control-center variant and a disabled dialog.
+     */
+    private fun mirrorOfficialVolumePanelShow(host: Any?) {
+        if (host == null) return
+        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
+        if (nativeVolumeWindowEnabled()) return
+        val type = host.javaClass
+        val needShow = runCatching {
+            type.getDeclaredField("mNeedShowDialog")
+                .apply { isAccessible = true }
+                .getBoolean(host)
+        }.getOrDefault(true)
+        if (!needShow) return
+        val dialogDisabled = runCatching {
+            type.getDeclaredField("disableVolumeDialog")
+                .apply { isAccessible = true }
+                .getBoolean(host)
+        }.getOrDefault(false)
+        if (dialogDisabled) return
+        val controlCenter = runCatching {
+            type.getDeclaredField("isControlCenterPanel")
+                .apply { isAccessible = true }
+                .getBoolean(host)
+        }.getOrDefault(false)
+        if (controlCenter) return
+        val activeStream = runCatching {
+            type.getDeclaredField("mActiveStream")
+                .apply { isAccessible = true }
+                .getInt(host)
+        }.getOrNull()
+        val stream = activeStream?.takeIf { it in 0..12 }
+            ?: lastStreamType.takeIf { it in 0..12 }
+            ?: AudioManager.STREAM_MUSIC
+        mainHandler.post {
+            if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return@post
+            val app = appContext ?: return@post
+            postAnimatedVolume(app, stream)
+        }
     }
 
     private data class StockFields(
@@ -3060,47 +3070,14 @@ object VolumeIslandHook : BaseHook() {
         if (shouldHideStock(app)) hideStockWindow(window) else restoreHiddenStockWindow(window)
     }
 
-    private fun initializeStreamVolumeBaseline(context: Context) {
-        val audioManager = runCatching {
-            context.getSystemService(AudioManager::class.java)
-        }.getOrNull() ?: return
-        for (stream in 0..12) {
-            lastStreamVolumes[stream] = runCatching {
-                audioManager.getStreamVolume(stream)
-            }.getOrDefault(-1)
-        }
-    }
-
-    private fun consumeStreamVolumeChange(
-        context: Context,
-        stream: Int,
-        reportedVolume: Int = -1,
-    ): Boolean {
-        if (stream !in 0..12) return false
-        val volume = if (reportedVolume >= 0) {
-            reportedVolume
-        } else {
-            val audioManager = runCatching {
-                context.getSystemService(AudioManager::class.java)
-            }.getOrNull() ?: return true
-            runCatching { audioManager.getStreamVolume(stream) }.getOrNull() ?: return true
-        }
-        val previous = lastStreamVolumes[stream]
-        val changed = previous < 0 || previous != volume
-        lastStreamVolumes[stream] = volume
-        return changed
-    }
-
     private fun initialize(context: Context, module: XposedModule) {
         synchronized(this) {
             if (registered) return
             val app = context.applicationContext ?: context
             appContext = app
             moduleRef = module
-            initializeStreamVolumeBaseline(app)
             IslandDispatcher.register(app, module)
             val filter = IntentFilter().apply {
-                addAction(ACTION_VOLUME_CHANGED)
                 addAction(ACTION_RINGER_MODE_CHANGED)
                 addAction(ACTION_INTERRUPTION_FILTER_CHANGED)
                 addAction(ACTION_CONFIGURATION_CHANGED)
@@ -3154,12 +3131,6 @@ object VolumeIslandHook : BaseHook() {
             } else {
                 appContext?.let { app ->
                     syncModeFeedbackBaseline(app)
-                    val stream = lastStreamType
-                    if (stream in 0..12 &&
-                        SystemClock.uptimeMillis() - lastShownAt <= RECENT_REFRESH_MS
-                    ) {
-                        postVolume(app, stream, forceRefresh = true)
-                    }
                 }
             }
             updateStockWindowVisibility()
@@ -3170,18 +3141,6 @@ object VolumeIslandHook : BaseHook() {
         override fun onReceive(context: Context, intent: Intent) {
             val enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
             when (intent.action) {
-                ACTION_VOLUME_CHANGED -> {
-                    val stream = intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, AudioManager.STREAM_MUSIC)
-                    val reportedVolume = intent.getIntExtra(EXTRA_VOLUME_STREAM_VALUE, -1)
-                    val changed = consumeStreamVolumeChange(context, stream, reportedVolume)
-                    if (!enabled || !changed) return
-                    // Active-stream changes (media -> call -> media) can emit a
-                    // volume notification even though that stream's level did
-                    // not change. Do not pop the volume island for those scene
-                    // switches; real volume-key changes still differ from the
-                    // remembered per-stream level.
-                    postAnimatedVolume(context, stream)
-                }
                 ACTION_RINGER_MODE_CHANGED,
                 ACTION_INTERRUPTION_FILTER_CHANGED,
                 -> {
@@ -3189,11 +3148,6 @@ object VolumeIslandHook : BaseHook() {
                     val app = context.applicationContext ?: context
                     readModeStates(app)?.let { (silent, dnd) ->
                         updateModeFeedback(app, silent, dnd)
-                    }
-                    // Refresh the label/icon while the island is still on screen.
-                    val stream = lastStreamType
-                    if (stream >= 0 && SystemClock.uptimeMillis() - lastShownAt <= RECENT_REFRESH_MS) {
-                        postVolume(context, stream, forceRefresh = true)
                     }
                 }
                 ACTION_CONFIGURATION_CHANGED -> mainHandler.post { updateStockWindowVisibility() }
