@@ -12,4 +12,11 @@
     <color name="focus_panel_memory">#FF9EE493</color>
     <!-- 启动遮罩背景：贴近 Miuix 深色 surface（tone 6） -->
     <color name="splash_background">#0F0F0F</color>
+    <color name="volume_panel_surface">#E6343434</color>
+    <color name="volume_panel_track">#33FFFFFF</color>
+    <color name="volume_panel_fill">#FFFFFFFF</color>
+    <color name="volume_panel_pill">#FF454545</color>
+    <color name="volume_panel_icon_active">#FF3482FF</color>
+    <color name="volume_panel_icon_muted">#B3FFFFFF</color>
+    <color name="volume_panel_circle_idle">#33FFFFFF</color>
 </resources>

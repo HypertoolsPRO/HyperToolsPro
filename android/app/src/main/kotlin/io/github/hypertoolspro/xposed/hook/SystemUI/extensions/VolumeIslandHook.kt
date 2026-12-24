@@ -98,6 +98,9 @@ object VolumeIslandHook : BaseHook() {
     private const val EXTRA_PANEL_DELTA = "panel_delta"
     private const val EXTRA_PANEL_PAGE = "panel_page"
     private const val EXTRA_PANEL_RINGER = "panel_ringer"
+    private const val EXTRA_PANEL_SET = "panel_set"
+    private const val EXTRA_PANEL_TIMER_DND = "panel_timer_dnd"
+    private const val EXTRA_PANEL_TIMER_MINUTES = "panel_timer_minutes"
     private const val STOCK_VOLUME_PANEL_CLASS = "com.android.systemui.miui.volume.VolumePanelViewController"
     private const val VOLUME_ISLAND_MARKER = "\u200B"
     private const val VOLUME_DND_GAP_DP = 8f
@@ -156,12 +159,11 @@ object VolumeIslandHook : BaseHook() {
 
     private data class ModeFeedback(val text: String, val color: String)
     private data class PanelCacheKey(
-        val stream: Int,
-        val page: Int,
-        val panelStyle: String,
-        val panelLayout: String,
-        val barStyle: String,
-        val barPercent: Boolean,
+        val mediaPercent: Int,
+        val ringPercent: Int,
+        val alarmPercent: Int,
+        val silent: Boolean,
+        val dnd: Boolean,
         val ringerOptions: Boolean,
     )
 
@@ -187,6 +189,36 @@ object VolumeIslandHook : BaseHook() {
     private var islandTouchKind = 0
     private var islandTouchDownX = 0f
     private var islandTouchDownY = 0f
+    private data class PanelColumn(
+        val stream: Int,
+        val columnId: Int,
+        val fillId: Int,
+        val iconId: Int,
+    )
+    private val panelColumns = listOf(
+        PanelColumn(
+            AudioManager.STREAM_MUSIC,
+            R.id.volume_panel_column_media,
+            R.id.volume_panel_fill_media,
+            R.id.volume_panel_icon_media,
+        ),
+        PanelColumn(
+            AudioManager.STREAM_RING,
+            R.id.volume_panel_column_ring,
+            R.id.volume_panel_fill_ring,
+            R.id.volume_panel_icon_ring,
+        ),
+        PanelColumn(
+            AudioManager.STREAM_ALARM,
+            R.id.volume_panel_column_alarm,
+            R.id.volume_panel_fill_alarm,
+            R.id.volume_panel_icon_alarm,
+        ),
+    )
+    @Volatile private var panelSliderDragging = false
+    private var panelTouchWindow: WeakReference<View>? = null
+    private var panelTouchStream = -1
+    private var panelTouchWatchdog: Runnable? = null
 
     override fun getTag() = TAG
 
@@ -753,6 +785,38 @@ object VolumeIslandHook : BaseHook() {
         }.getOrDefault(false)
     }
 
+    private fun setMiuiDndDuration(context: Context, minutes: Int): Boolean {
+        return runCatching {
+            val type = soundModeClass() ?: return false
+            val method = type.getMethod(
+                "setZenModeForDuration",
+                Context::class.java,
+                Int::class.javaPrimitiveType,
+                String::class.java,
+            )
+            method.invoke(null, context, minutes, "volume_island")
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun setMiuiSilentDuration(context: Context, minutes: Int): Boolean {
+        return runCatching {
+            val loader = pluginClassLoader ?: runCatching {
+                context.createPackageContext("miui.systemui.plugin", 0).classLoader
+            }.getOrNull() ?: return false
+            val type = loader.loadClass("com.android.systemui.miui.volume.VolumeUtil")
+            type.getMethod("setSystemUICtx", Context::class.java).invoke(null, context)
+            val method = type.getMethod(
+                "startCountDownSilenceMode",
+                Context::class.java,
+                Int::class.javaPrimitiveType,
+                Boolean::class.javaPrimitiveType,
+            )
+            method.invoke(null, context, minutes, true)
+            true
+        }.getOrDefault(false)
+    }
+
     private fun requestBigIslandWidthUpdate(view: View) {
         view.post {
             var parent: android.view.ViewParent? = view.parent
@@ -988,12 +1052,123 @@ object VolumeIslandHook : BaseHook() {
             SystemClock.uptimeMillis() - lastShownAt <= ISLAND_INTERACTION_WINDOW_MS
     }
 
+    private fun panelColumnForStream(stream: Int): PanelColumn? =
+        panelColumns.firstOrNull { it.stream == stream }
+
+    private fun acceptPanelColumnTouch(window: View, rawX: Float, rawY: Float): PanelColumn? {
+        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return null
+        val root = window.findViewById<View>(R.id.volume_panel_root) ?: return null
+        if (!root.isShown) return null
+        for (column in panelColumns) {
+            val columnView = root.findViewById<View>(column.columnId) ?: continue
+            if (columnView.isShown && isPointInside(columnView, rawX, rawY)) {
+                return column
+            }
+        }
+        return null
+    }
+
+    private fun startPanelColumnTouch(window: View, column: PanelColumn) {
+        stopBarAnimation()
+        islandTouchWindow = null
+        islandTouchTarget = null
+        islandTouchKind = 0
+        panelTouchWindow = WeakReference(window)
+        panelTouchStream = column.stream
+        panelSliderDragging = true
+        schedulePanelTouchWatchdog(window)
+    }
+
+    private fun schedulePanelTouchWatchdog(window: View) {
+        panelTouchWatchdog?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            if (panelTouchStream >= 0 && panelTouchWindow?.get() === window) {
+                finishPanelColumnTouch(window, applyFinal = true)
+            }
+        }
+        panelTouchWatchdog = runnable
+        mainHandler.postDelayed(runnable, 8_000L)
+    }
+
+    private fun updatePanelColumnTouch(window: View, rawY: Float) {
+        val stream = panelTouchStream
+        if (stream !in 0..12) return
+        schedulePanelTouchWatchdog(window)
+        val column = panelColumnForStream(stream) ?: return
+        val root = window.findViewById<View>(R.id.volume_panel_root) ?: return
+        val columnView = root.findViewById<View>(column.columnId) ?: return
+        val fill = root.findViewById<View>(column.fillId) ?: return
+        val icon = root.findViewById<ImageView>(column.iconId) ?: return
+        val rect = Rect()
+        if (!columnView.getGlobalVisibleRect(rect) || rect.height() <= 0) return
+        val fraction = ((rect.bottom - rawY) / rect.height().toFloat()).coerceIn(0f, 1f)
+        val app = appContext ?: window.context
+        val audioManager = app.getSystemService(AudioManager::class.java) ?: return
+        val minVolume = runCatching { audioManager.getStreamMinVolume(stream) }.getOrDefault(0)
+        val maxVolume = runCatching { audioManager.getStreamMaxVolume(stream) }.getOrDefault(0)
+        if (maxVolume <= minVolume) return
+        val target = (minVolume + (maxVolume - minVolume) * fraction).roundToInt()
+            .coerceIn(minVolume, maxVolume)
+        runCatching { audioManager.setStreamVolume(stream, target, 0) }
+        val percent = percentForStream(audioManager, stream)
+        val fillHeight = if (columnView.height > 0) {
+            (columnView.height * percent / 100f).roundToInt()
+        } else {
+            panelColumnHeight(window.context, percent)
+        }
+        runCatching {
+            val params = fill.layoutParams
+            params.height = fillHeight.coerceAtLeast(0)
+            fill.layoutParams = params
+            fill.visibility = View.VISIBLE
+            val silent = miuiSilentMode(app)
+                ?: (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL)
+            val moduleContext = app.moduleContext()
+            icon.setImageDrawable(
+                moduleContext.getDrawable(
+                    panelColumnIcon(
+                        stream,
+                        panelColumnActive(stream, percent, silent),
+                    ),
+                ),
+            )
+        }
+    }
+
+    private fun finishPanelColumnTouch(window: View, applyFinal: Boolean) {
+        val stream = panelTouchStream
+        panelTouchWindow = null
+        panelTouchStream = -1
+        panelSliderDragging = false
+        panelTouchWatchdog?.let { mainHandler.removeCallbacks(it) }
+        panelTouchWatchdog = null
+        if (!applyFinal || stream !in 0..12) return
+        val app = appContext ?: window.context
+        mainHandler.post {
+            postVolume(app, stream, forceRefresh = true)
+        }
+    }
+
     private fun handleIslandTouch(window: View, event: MotionEvent): Boolean {
+        if (panelTouchStream >= 0 && panelTouchWindow?.get() !== window) {
+            panelTouchWindow?.get()?.let { previous ->
+                finishPanelColumnTouch(previous, applyFinal = true)
+            }
+        }
         if (islandTouchKind != 0 && islandTouchWindow?.get() !== window) {
             clearIslandTouch()
         }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            if (panelTouchStream >= 0) {
+                finishPanelColumnTouch(window, applyFinal = true)
+            }
             clearIslandTouch()
+            val panelColumn = acceptPanelColumnTouch(window, event.rawX, event.rawY)
+            if (panelColumn != null) {
+                startPanelColumnTouch(window, panelColumn)
+                updatePanelColumnTouch(window, event.rawY)
+                return true
+            }
             if (!isIslandInteractionActive()) return false
             val target = findIslandTapTarget(window, event.rawX, event.rawY) ?: return false
             islandTouchWindow = WeakReference(window)
@@ -1002,6 +1177,24 @@ object VolumeIslandHook : BaseHook() {
             islandTouchDownX = event.rawX
             islandTouchDownY = event.rawY
             return true
+        }
+        if (panelTouchStream >= 0 && panelTouchWindow?.get() === window) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    updatePanelColumnTouch(window, event.rawY)
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    updatePanelColumnTouch(window, event.rawY)
+                    finishPanelColumnTouch(window, applyFinal = true)
+                    return true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    finishPanelColumnTouch(window, applyFinal = true)
+                    return true
+                }
+                else -> return true
+            }
         }
         if (islandTouchKind == 0 || islandTouchWindow?.get() !== window) return false
         when (event.actionMasked) {
@@ -1530,6 +1723,23 @@ object VolumeIslandHook : BaseHook() {
             val app = context.applicationContext ?: context
             val audioManager = app.getSystemService(AudioManager::class.java) ?: return
             when (intent.getStringExtra(EXTRA_PANEL_KIND)) {
+                "set" -> {
+                    val stream = intent.getIntExtra(EXTRA_PANEL_STREAM, AudioManager.STREAM_MUSIC)
+                    val percent = intent.getIntExtra(EXTRA_PANEL_SET, -1)
+                    if (percent in 0..100 && stream in 0..12) {
+                        val maxVolume = runCatching { audioManager.getStreamMaxVolume(stream) }
+                            .getOrDefault(0)
+                        val minVolume = runCatching { audioManager.getStreamMinVolume(stream) }
+                            .getOrDefault(0)
+                        if (maxVolume > minVolume) {
+                            val target = (minVolume +
+                                (maxVolume - minVolume) * percent / 100f).roundToInt()
+                                .coerceIn(minVolume, maxVolume)
+                            runCatching { audioManager.setStreamVolume(stream, target, 0) }
+                            postAnimatedVolume(app, stream)
+                        }
+                    }
+                }
                 "adjust" -> {
                     val stream = intent.getIntExtra(EXTRA_PANEL_STREAM, AudioManager.STREAM_MUSIC)
                     val delta = intent.getIntExtra(EXTRA_PANEL_DELTA, 0)
@@ -1549,6 +1759,60 @@ object VolumeIslandHook : BaseHook() {
                     val page = intent.getIntExtra(EXTRA_PANEL_PAGE, 0).coerceIn(0, 2)
                     selectedPanelPage = page
                     postVolume(app, streamForPage(page), forceRefresh = true)
+                }
+                "toggle_silent" -> {
+                    stopBarAnimation()
+                    val silent = readModeStates(app)?.first
+                        ?: (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL)
+                    if (!setMiuiSilentMode(app, !silent)) {
+                        runCatching {
+                            audioManager.setRingerMode(
+                                if (!silent) {
+                                    AudioManager.RINGER_MODE_SILENT
+                                } else {
+                                    AudioManager.RINGER_MODE_NORMAL
+                                },
+                            )
+                        }
+                    }
+                    val stream = lastStreamType.takeIf { it in 0..12 }
+                        ?: AudioManager.STREAM_MUSIC
+                    postVolume(app, stream, forceRefresh = true)
+                }
+                "toggle_dnd" -> {
+                    stopBarAnimation()
+                    val dnd = readModeStates(app)?.second ?: false
+                    if (!setMiuiDndMode(app, !dnd)) {
+                        val notificationManager =
+                            app.getSystemService(NotificationManager::class.java)
+                        runCatching {
+                            notificationManager?.setInterruptionFilter(
+                                if (!dnd) {
+                                    NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                                } else {
+                                    NotificationManager.INTERRUPTION_FILTER_ALL
+                                },
+                            )
+                        }
+                    }
+                    val stream = lastStreamType.takeIf { it in 0..12 }
+                        ?: AudioManager.STREAM_MUSIC
+                    postVolume(app, stream, forceRefresh = true)
+                }
+                "timer" -> {
+                    stopBarAnimation()
+                    val minutes = intent.getIntExtra(EXTRA_PANEL_TIMER_MINUTES, -1)
+                    if (minutes >= 0) {
+                        val dnd = intent.getBooleanExtra(EXTRA_PANEL_TIMER_DND, false)
+                        if (dnd) {
+                            setMiuiDndDuration(app, minutes)
+                        } else {
+                            setMiuiSilentDuration(app, minutes)
+                        }
+                        val stream = lastStreamType.takeIf { it in 0..12 }
+                            ?: AudioManager.STREAM_MUSIC
+                        postVolume(app, stream, forceRefresh = true)
+                    }
                 }
                 "ringer" -> {
                     stopBarAnimation()
@@ -1619,6 +1883,9 @@ object VolumeIslandHook : BaseHook() {
         delta: Int = 0,
         page: Int = 0,
         ringer: Int = 0,
+        setPercent: Int = -1,
+        timerDnd: Boolean = false,
+        timerMinutes: Int = -1,
     ): PendingIntent {
         val intent = Intent(ACTION_PANEL)
             .setPackage(context.packageName)
@@ -1627,6 +1894,9 @@ object VolumeIslandHook : BaseHook() {
             .putExtra(EXTRA_PANEL_DELTA, delta)
             .putExtra(EXTRA_PANEL_PAGE, page)
             .putExtra(EXTRA_PANEL_RINGER, ringer)
+            .putExtra(EXTRA_PANEL_SET, setPercent)
+            .putExtra(EXTRA_PANEL_TIMER_DND, timerDnd)
+            .putExtra(EXTRA_PANEL_TIMER_MINUTES, timerMinutes)
         return PendingIntent.getBroadcast(
             context,
             code,
@@ -1636,6 +1906,7 @@ object VolumeIslandHook : BaseHook() {
     }
 
     private fun postAnimatedVolume(context: Context, requestedStream: Int) {
+        if (panelSliderDragging) return
         val app = context.applicationContext ?: context
         val audioManager = app.getSystemService(AudioManager::class.java) ?: return
         val stream = if (requestedStream in 0..12) requestedStream else AudioManager.STREAM_MUSIC
@@ -1732,6 +2003,7 @@ object VolumeIslandHook : BaseHook() {
         barProgressOverride: Int? = null,
         reusePanel: Boolean = false,
     ) {
+        if (panelSliderDragging) return
         val app = context.applicationContext ?: context
         val audioManager = app.getSystemService(AudioManager::class.java) ?: return
         val stream = if (requestedStream in 0..12) requestedStream else AudioManager.STREAM_MUSIC
@@ -1747,9 +2019,6 @@ object VolumeIslandHook : BaseHook() {
         val stockLandscape = ConfigManager.getBoolean(PREF_STOCK_LANDSCAPE, false)
         val panel = ConfigManager.getBoolean(PREF_PANEL, false)
         val panelStyle = ConfigManager.getString(PREF_PANEL_STYLE, "module")
-        val panelLayout = ConfigManager.getString(PREF_PANEL_LAYOUT, "pager")
-        val barStyle = ConfigManager.getString(PREF_BAR_STYLE, "vertical")
-        val barPercent = ConfigManager.getBoolean(PREF_BAR_PERCENT, false)
         val ringerOptions = ConfigManager.getBoolean(PREF_RINGER_OPTIONS, true)
         selectedPanelPage = pageForStream(stream)
         if (hideStock && stockLandscape &&
@@ -1820,12 +2089,11 @@ object VolumeIslandHook : BaseHook() {
         }
         val currentPanelKey = if (useModulePanel) {
             PanelCacheKey(
-                stream = stream,
-                page = selectedPanelPage,
-                panelStyle = panelStyle,
-                panelLayout = panelLayout,
-                barStyle = barStyle,
-                barPercent = barPercent,
+                mediaPercent = percentForStream(audioManager, AudioManager.STREAM_MUSIC),
+                ringPercent = percentForStream(audioManager, AudioManager.STREAM_RING),
+                alarmPercent = percentForStream(audioManager, AudioManager.STREAM_ALARM),
+                silent = silent,
+                dnd = dnd,
                 ringerOptions = ringerOptions,
             )
         } else {
@@ -1839,12 +2107,7 @@ object VolumeIslandHook : BaseHook() {
                     buildVolumePanel(
                         app = app,
                         moduleContext = moduleContext,
-                        page = selectedPanelPage,
-                        barStyle = barStyle,
-                        barPercent = barPercent,
                         ringerOptions = ringerOptions,
-                        panelLayout = panelLayout,
-                        panelStyle = panelStyle,
                         audioManager = audioManager,
                     )
                 }.getOrNull().also { built ->
@@ -1974,122 +2237,190 @@ object VolumeIslandHook : BaseHook() {
         return bitmap
     }
 
+    private fun percentForStream(audioManager: AudioManager, stream: Int): Int {
+        val maxVolume = runCatching { audioManager.getStreamMaxVolume(stream) }.getOrDefault(0)
+        val minVolume = runCatching { audioManager.getStreamMinVolume(stream) }.getOrDefault(0)
+        if (maxVolume <= minVolume) return 0
+        val volume = runCatching { audioManager.getStreamVolume(stream) }
+            .getOrDefault(minVolume)
+            .coerceIn(minVolume, maxVolume)
+        return (((volume - minVolume).toFloat() / (maxVolume - minVolume)) * 100f)
+            .roundToInt().coerceIn(0, 100)
+    }
+
+    private fun panelColumnIcon(stream: Int, active: Boolean): Int = when (stream) {
+        AudioManager.STREAM_RING -> if (active) {
+            R.drawable.ic_volume_panel_ring_active
+        } else {
+            R.drawable.ic_volume_panel_ring_muted
+        }
+        AudioManager.STREAM_ALARM -> if (active) {
+            R.drawable.ic_volume_panel_alarm_active
+        } else {
+            R.drawable.ic_volume_panel_alarm_muted
+        }
+        else -> if (active) {
+            R.drawable.ic_volume_panel_media_active
+        } else {
+            R.drawable.ic_volume_panel_media_muted
+        }
+    }
+
+    private fun panelColumnActive(stream: Int, percent: Int, silent: Boolean): Boolean =
+        percent > 0 && (stream != AudioManager.STREAM_RING || !silent)
+
+    private fun panelColumnHeight(context: Context, percent: Int): Int {
+        val density = context.resources.displayMetrics.density
+        return (172f * density * percent.coerceIn(0, 100) / 100f).roundToInt().coerceAtLeast(0)
+    }
+
+    private fun panelBandIds(stream: Int): List<Int> = when (stream) {
+        AudioManager.STREAM_RING -> listOf(
+            R.id.volume_panel_band_ring_0,
+            R.id.volume_panel_band_ring_1,
+            R.id.volume_panel_band_ring_2,
+            R.id.volume_panel_band_ring_3,
+            R.id.volume_panel_band_ring_4,
+        )
+        AudioManager.STREAM_ALARM -> listOf(
+            R.id.volume_panel_band_alarm_0,
+            R.id.volume_panel_band_alarm_1,
+            R.id.volume_panel_band_alarm_2,
+            R.id.volume_panel_band_alarm_3,
+            R.id.volume_panel_band_alarm_4,
+        )
+        else -> listOf(
+            R.id.volume_panel_band_media_0,
+            R.id.volume_panel_band_media_1,
+            R.id.volume_panel_band_media_2,
+            R.id.volume_panel_band_media_3,
+            R.id.volume_panel_band_media_4,
+        )
+    }
+
     private fun buildVolumePanel(
         app: Context,
         moduleContext: Context,
-        page: Int,
-        barStyle: String,
-        barPercent: Boolean,
         ringerOptions: Boolean,
-        panelLayout: String,
-        panelStyle: String,
         audioManager: AudioManager,
     ): RemoteViews? {
-        val page = page.coerceIn(0, 2)
-        val stream = streamForPage(page)
-        val maxVolume = runCatching { audioManager.getStreamMaxVolume(stream) }.getOrDefault(0)
-        val minVolume = runCatching { audioManager.getStreamMinVolume(stream) }.getOrDefault(0)
-        if (maxVolume <= minVolume) return null
-        val volume = audioManager.getStreamVolume(stream).coerceIn(minVolume, maxVolume)
-        val percent = ((volume - minVolume).toFloat() / (maxVolume - minVolume) * 100f)
-            .roundToInt().coerceIn(0, 100)
-        val labels = listOf(
-            moduleContext.getString(R.string.volume_module_media),
-            moduleContext.getString(R.string.volume_module_ring),
-            moduleContext.getString(R.string.volume_module_notification),
-        )
-        val vertical = barStyle == "vertical"
         val views = RemoteViews(moduleContext.packageName, R.layout.focus_volume_island_panel)
-        views.setTextViewText(R.id.volume_panel_title, moduleContext.getString(R.string.volume_panel_title))
-        views.setTextViewText(R.id.volume_panel_stream_label, labels[page])
-        views.setTextViewText(R.id.volume_panel_page_label, labels[page])
-        views.setTextViewText(R.id.volume_panel_tab_media, labels[0])
-        views.setTextViewText(R.id.volume_panel_tab_ring, labels[1])
-        views.setTextViewText(R.id.volume_panel_tab_notification, labels[2])
-        val tabs = panelLayout == "tabs"
-        views.setViewVisibility(R.id.volume_panel_tabs, if (tabs) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.volume_panel_pager, if (tabs) View.GONE else View.VISIBLE)
-        views.setTextViewText(
-            R.id.volume_panel_percent,
-            moduleContext.getString(R.string.volume_island_percent, percent),
-        )
-        views.setViewVisibility(
-            R.id.volume_panel_percent,
-            if (barPercent || !vertical) View.VISIBLE else View.GONE,
-        )
-        views.setViewVisibility(
-            R.id.volume_panel_bar_vertical,
-            if (vertical) View.VISIBLE else View.GONE,
-        )
-        views.setViewVisibility(
-            R.id.volume_panel_bar_horizontal,
-            if (vertical) View.GONE else View.VISIBLE,
-        )
-        val barBitmap = volumeBarBitmap(percent, vertical, moduleContext)
-        if (vertical) {
-            views.setImageViewBitmap(R.id.volume_panel_bar_vertical, barBitmap)
-        } else {
-            views.setImageViewBitmap(R.id.volume_panel_bar_horizontal, barBitmap)
-        }
-
-        val adjustBase = 0x56000 + stream * 2
-        views.setOnClickPendingIntent(
-            R.id.volume_panel_minus,
-            panelIntent(app, adjustBase, "adjust", stream = stream, delta = -1),
-        )
-        views.setOnClickPendingIntent(
-            R.id.volume_panel_plus,
-            panelIntent(app, adjustBase + 1, "adjust", stream = stream, delta = 1),
-        )
-        val tabIds = intArrayOf(
-            R.id.volume_panel_tab_media,
-            R.id.volume_panel_tab_ring,
-            R.id.volume_panel_tab_notification,
-        )
-        for (index in tabIds.indices) {
-            views.setOnClickPendingIntent(
-                tabIds[index],
-                panelIntent(app, 0x56100 + index, "page", page = index),
+        val states = readModeStates(app) ?: (false to false)
+        val silent = states.first
+        val dnd = states.second
+        for (column in panelColumns) {
+            val percent = percentForStream(audioManager, column.stream)
+            views.setViewLayoutHeight(
+                column.fillId,
+                panelColumnHeight(moduleContext, percent).toFloat(),
+                TypedValue.COMPLEX_UNIT_PX,
             )
-            views.setTextColor(
-                tabIds[index],
-                if (index == page) Color.WHITE else Color.argb(166, 255, 255, 255),
+            views.setImageViewResource(
+                column.iconId,
+                panelColumnIcon(
+                    column.stream,
+                    panelColumnActive(column.stream, percent, silent),
+                ),
             )
+            val bandIds = panelBandIds(column.stream)
+            val bandPercents = intArrayOf(100, 75, 50, 25, 0)
+            for (index in bandIds.indices) {
+                views.setOnClickPendingIntent(
+                    bandIds[index],
+                    panelIntent(
+                        app,
+                        0x56400 + column.stream * 5 + index,
+                        "set",
+                        stream = column.stream,
+                        setPercent = bandPercents[index],
+                    ),
+                )
+            }
         }
-        val previous = (page + 2) % 3
-        val next = (page + 1) % 3
-        views.setOnClickPendingIntent(
-            R.id.volume_panel_page_prev,
-            panelIntent(app, 0x56110 + previous, "page", page = previous),
-        )
-        views.setOnClickPendingIntent(
-            R.id.volume_panel_page_next,
-            panelIntent(app, 0x56110 + next, "page", page = next),
-        )
-
         views.setViewVisibility(
-            R.id.volume_panel_ringer,
+            R.id.volume_panel_footer,
             if (ringerOptions) View.VISIBLE else View.GONE,
         )
         if (ringerOptions) {
-            views.setOnClickPendingIntent(
-                R.id.volume_panel_ring,
-                panelIntent(app, 0x56200, "ringer", ringer = 0),
+            views.setImageViewResource(
+                R.id.volume_panel_silent_bg,
+                if (silent) R.drawable.volume_panel_circle_active else R.drawable.volume_panel_circle_idle,
+            )
+            views.setImageViewResource(
+                R.id.volume_panel_silent_icon,
+                if (silent) {
+                    R.drawable.ic_volume_island_native_silent
+                } else {
+                    R.drawable.ic_volume_island_native_ringing
+                },
+            )
+            views.setImageViewResource(
+                R.id.volume_panel_dnd_bg,
+                if (dnd) R.drawable.volume_panel_circle_active else R.drawable.volume_panel_circle_idle,
+            )
+            views.setImageViewResource(
+                R.id.volume_panel_dnd_icon,
+                if (dnd) {
+                    R.drawable.ic_volume_island_native_dnd
+                } else {
+                    R.drawable.ic_volume_island_native_dnd_off
+                },
             )
             views.setOnClickPendingIntent(
-                R.id.volume_panel_silent,
-                panelIntent(app, 0x56201, "ringer", ringer = 1),
+                R.id.volume_panel_silent_button,
+                panelIntent(app, 0x56300, "toggle_silent"),
             )
             views.setOnClickPendingIntent(
-                R.id.volume_panel_dnd,
-                panelIntent(app, 0x56202, "ringer", ringer = 2),
+                R.id.volume_panel_dnd_button,
+                panelIntent(app, 0x56301, "toggle_dnd"),
             )
+            val timerMinutes = intArrayOf(0, 30, 60, 120, 480)
+            val silentBands = intArrayOf(
+                R.id.volume_panel_silent_timer_band_0,
+                R.id.volume_panel_silent_timer_band_1,
+                R.id.volume_panel_silent_timer_band_2,
+                R.id.volume_panel_silent_timer_band_3,
+                R.id.volume_panel_silent_timer_band_4,
+            )
+            val dndBands = intArrayOf(
+                R.id.volume_panel_dnd_timer_band_0,
+                R.id.volume_panel_dnd_timer_band_1,
+                R.id.volume_panel_dnd_timer_band_2,
+                R.id.volume_panel_dnd_timer_band_3,
+                R.id.volume_panel_dnd_timer_band_4,
+            )
+            for (index in timerMinutes.indices) {
+                views.setOnClickPendingIntent(
+                    silentBands[index],
+                    panelIntent(
+                        app,
+                        0x56600 + index,
+                        "timer",
+                        timerMinutes = timerMinutes[index],
+                    ),
+                )
+                views.setOnClickPendingIntent(
+                    dndBands[index],
+                    panelIntent(
+                        app,
+                        0x56610 + index,
+                        "timer",
+                        timerDnd = true,
+                        timerMinutes = timerMinutes[index],
+                    ),
+                )
+            }
         }
-        if (panelStyle == "system") {
-            views.setInt(R.id.volume_panel_root, "setBackgroundColor", Color.TRANSPARENT)
-        }
-        val panelHeight = (340f * moduleContext.resources.displayMetrics.density).roundToInt()
-        views.setViewLayoutHeight(R.id.volume_panel_root, panelHeight.toFloat(), TypedValue.COMPLEX_UNIT_PX)
+        views.setViewLayoutWidth(
+            R.id.volume_panel_root,
+            252f,
+            TypedValue.COMPLEX_UNIT_DIP,
+        )
+        views.setViewLayoutHeight(
+            R.id.volume_panel_root,
+            if (ringerOptions) 344f else 208f,
+            TypedValue.COMPLEX_UNIT_DIP,
+        )
         return views
     }
 

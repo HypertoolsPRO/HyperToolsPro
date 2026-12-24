@@ -1471,4 +1471,5 @@
     <string name="update_expand">Show details</string>
     <string name="update_collapse">Hide details</string>
     <string name="update_history_source">Version history is loaded from GitHub Releases.</string>
+    <string name="volume_panel_timer_hint">Slide to set timer</string>
 </resources>

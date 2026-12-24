@@ -12,4 +12,11 @@
     <color name="focus_panel_memory">#287A30</color>
     <!-- 启动遮罩背景：贴近 Miuix 浅色 surface（tone 98），让 Splash 到首屏的过渡不露色差 -->
     <color name="splash_background">#F7F7F7</color>
+    <color name="volume_panel_surface">#E6B3B5BF</color>
+    <color name="volume_panel_track">#FF7E828C</color>
+    <color name="volume_panel_fill">#FFFFFFFF</color>
+    <color name="volume_panel_pill">#FF838489</color>
+    <color name="volume_panel_icon_active">#FF3482FF</color>
+    <color name="volume_panel_icon_muted">#FFD9DBE2</color>
+    <color name="volume_panel_circle_idle">#FF8C8F96</color>
 </resources>
