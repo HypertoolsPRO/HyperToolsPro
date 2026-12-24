@@ -384,6 +384,10 @@
     <string name="volume_island_small_outline">Show volume percentage on small island</string>
     <string name="volume_island_hide_stock">Disable system volume bar</string>
     <string name="volume_island_hide_native_silent_dnd">Block native silent/DND islands</string>
+    <string name="volume_island_silent_on">Silent mode is on</string>
+    <string name="volume_island_silent_off">Silent mode is off</string>
+    <string name="volume_island_dnd_on">DND is on</string>
+    <string name="volume_island_dnd_off">DND is off</string>
     <string name="volume_island_hide_native_silent_dnd_summary">Hide the system silent and DND islands to avoid duplicate volume islands</string>
     <string name="volume_island_stock_landscape">Use system volume panel in landscape</string>
     <string name="volume_island_panel">Expanded volume panel</string>

@@ -84,6 +84,7 @@ object VolumeIslandHook : BaseHook() {
     private const val NOTIF_ID = 0x564F4C55
     private const val ISLAND_TIMEOUT_SECONDS = 7
     private const val RECENT_REFRESH_MS = 6_000L
+    private const val MODE_FEEDBACK_DURATION_MS = 2_000L
     private const val ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
     private const val ACTION_RINGER_MODE_CHANGED = "android.media.RINGER_MODE_CHANGED"
     private const val ACTION_INTERRUPTION_FILTER_CHANGED = "android.app.action.INTERRUPTION_FILTER_CHANGED"
@@ -133,6 +134,12 @@ object VolumeIslandHook : BaseHook() {
     private var lastPanelStyleForLog: String? = null
     private var selectedPanelPage = 0
     @Volatile private var systemPluginContextRef: Context? = null
+    @Volatile private var modeFeedback: ModeFeedback? = null
+    @Volatile private var lastKnownSilentMode: Boolean? = null
+    @Volatile private var lastKnownDndMode: Boolean? = null
+    private var modeFeedbackToken = 0L
+
+    private data class ModeFeedback(val text: String, val color: String)
 
     private val stockFieldsByClass: MutableMap<Class<*>, StockFields> =
         Collections.synchronizedMap(WeakHashMap())
@@ -550,6 +557,105 @@ object VolumeIslandHook : BaseHook() {
         val id = pluginDrawableId(context, *names)
         if (id == 0) return null
         return runCatching { context.getDrawable(id) }.getOrNull()
+    }
+
+    private fun readModeStates(context: Context): Pair<Boolean, Boolean>? {
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val filter = runCatching {
+            notificationManager?.currentInterruptionFilter
+        }.getOrNull() ?: 0
+        val silent = miuiSilentMode(context)
+            ?: audioManager?.let { it.ringerMode != AudioManager.RINGER_MODE_NORMAL }
+            ?: return null
+        val dnd = miuiDndMode(context)
+            ?: (filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL)
+        return silent to dnd
+    }
+
+    private fun syncModeFeedbackBaseline(context: Context) {
+        val states = readModeStates(context) ?: return
+        lastKnownSilentMode = states.first
+        lastKnownDndMode = states.second
+    }
+
+    private fun updateModeFeedback(context: Context, silent: Boolean, dnd: Boolean) {
+        val previousSilent = lastKnownSilentMode
+        val previousDnd = lastKnownDndMode
+        lastKnownSilentMode = silent
+        lastKnownDndMode = dnd
+        if (previousSilent == null || previousDnd == null) return
+        val silentChanged = previousSilent != silent
+        val dndChanged = previousDnd != dnd
+        if (!silentChanged && !dndChanged) return
+        val feedback = if (silentChanged) {
+            ModeFeedback(
+                text = systemPluginString(
+                    context,
+                    if (silent) R.string.volume_island_silent_on else R.string.volume_island_silent_off,
+                    if (silent) "miui_silent_mode_on" else "miui_silent_mode_off",
+                ),
+                color = systemPluginColor(
+                    context,
+                    if (silent) "miui_dnd_or_silent_mode_on_color" else "miui_dnd_or_silent_mode_off_color",
+                    if (silent) "#FA382E" else "#B3FFFFFF",
+                ),
+            )
+        } else {
+            ModeFeedback(
+                text = systemPluginString(
+                    context,
+                    if (dnd) R.string.volume_island_dnd_on else R.string.volume_island_dnd_off,
+                    if (dnd) "miui_dnd_mode_on" else "miui_dnd_mode_off",
+                ),
+                color = systemPluginColor(
+                    context,
+                    if (dnd) "miui_dnd_mode_on_color" else "miui_dnd_or_silent_mode_off_color",
+                    if (dnd) "#8370FF" else "#B3FFFFFF",
+                ),
+            )
+        }
+        setModeFeedback(feedback)
+    }
+
+    private fun setModeFeedback(feedback: ModeFeedback) {
+        modeFeedback = feedback
+        val token = ++modeFeedbackToken
+        mainHandler.postDelayed({
+            if (modeFeedbackToken != token) return@postDelayed
+            modeFeedback = null
+            val app = appContext ?: return@postDelayed
+            if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return@postDelayed
+            val age = SystemClock.uptimeMillis() - lastShownAt
+            if (lastShownAt > 0L && age <= ISLAND_TIMEOUT_SECONDS * 1_000L + 1_000L) {
+                val stream = lastStreamType.takeIf { it in 0..12 }
+                    ?: AudioManager.STREAM_MUSIC
+                postVolume(app, stream, forceRefresh = true)
+            }
+        }, MODE_FEEDBACK_DURATION_MS)
+    }
+
+    private fun clearModeFeedback() {
+        modeFeedbackToken++
+        modeFeedback = null
+    }
+
+    private fun systemPluginString(context: Context, fallbackRes: Int, name: String): String {
+        val fallback = runCatching {
+            context.moduleContext().getString(fallbackRes)
+        }.getOrNull() ?: ""
+        val plugin = systemPluginContext() ?: return fallback
+        val id = plugin.resources.getIdentifier(name, "string", plugin.packageName)
+        if (id == 0) return fallback
+        return runCatching { plugin.resources.getString(id) }.getOrNull() ?: fallback
+    }
+
+    private fun systemPluginColor(context: Context, name: String, fallback: String): String {
+        val plugin = systemPluginContext() ?: return fallback
+        val id = plugin.resources.getIdentifier(name, "color", plugin.packageName)
+        if (id == 0) return fallback
+        val color = runCatching { plugin.getColor(id) }.getOrNull() ?: return fallback
+        return String.format("#%08X", color)
     }
 
     private fun soundModeClass(): Class<*>? {
@@ -1250,6 +1356,7 @@ object VolumeIslandHook : BaseHook() {
                 app.registerReceiver(panelReceiver, IntentFilter(ACTION_PANEL))
             }
             registered = true
+            syncModeFeedbackBaseline(app)
             log(module) { "volume receiver registered, enabled=${ConfigManager.getBoolean(PREF_ENABLED, false)}" }
             scheduleStockWindowHook(module, app, 0)
         }
@@ -1257,7 +1364,15 @@ object VolumeIslandHook : BaseHook() {
 
     override fun onConfigChanged() {
         mainHandler.post {
-            if (!ConfigManager.getBoolean(PREF_ENABLED, false)) cancelIsland()
+            val enabled = ConfigManager.getBoolean(PREF_ENABLED, false)
+            if (!enabled) {
+                clearModeFeedback()
+                lastKnownSilentMode = null
+                lastKnownDndMode = null
+                cancelIsland()
+            } else {
+                appContext?.let { syncModeFeedbackBaseline(it) }
+            }
             updateStockWindowVisibility()
         }
     }
@@ -1273,6 +1388,10 @@ object VolumeIslandHook : BaseHook() {
                 ACTION_RINGER_MODE_CHANGED,
                 ACTION_INTERRUPTION_FILTER_CHANGED,
                 -> {
+                    val app = context.applicationContext ?: context
+                    readModeStates(app)?.let { (silent, dnd) ->
+                        updateModeFeedback(app, silent, dnd)
+                    }
                     // Refresh the label/icon while the island is still on screen.
                     val stream = lastStreamType
                     if (stream >= 0 && SystemClock.uptimeMillis() - lastShownAt <= RECENT_REFRESH_MS) {
@@ -1426,12 +1545,8 @@ object VolumeIslandHook : BaseHook() {
             now - lastShownAt < 150L
         ) return
 
-        val notificationManager = app.getSystemService(NotificationManager::class.java)
-        val filter = runCatching { notificationManager?.currentInterruptionFilter }.getOrNull() ?: 0
-        val dnd = miuiDndMode(app)
-            ?: (filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL)
-        val silent = miuiSilentMode(app)
-            ?: (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL)
+        val (silent, dnd) = readModeStates(app) ?: return
+        updateModeFeedback(app, silent, dnd)
         val ringing = !silent
         val moduleContext = app.moduleContext()
         val ringingLabel = moduleContext.getString(R.string.volume_island_ringing)
@@ -1495,19 +1610,26 @@ object VolumeIslandHook : BaseHook() {
             null
         }
 
+        val feedback = modeFeedback
         try {
             val posted = IslandDispatcher.post(
                 app,
                 IslandRequest(
                     title = stateLabel,
-                    content = if (showPercent) percentText else "",
+                    content = feedback?.text ?: if (showPercent) percentText else "",
                     bigIslandLeftTitle = VOLUME_ISLAND_MARKER,
                     // The left text slot is replaced at runtime with a second
                     // icon container; the small island and focus card keep
                     // their normal state label/icon.
                     icon = ringerIcon,
                     focusIcon = ringerIcon,
-                    bigIslandRightImage = if (numberStyle) null else barIcon,
+                    bigIslandRightImage = when {
+                        feedback != null -> null
+                        numberStyle -> null
+                        else -> barIcon
+                    },
+                    highlightColor = feedback?.color,
+                    showRightHighlightColor = feedback != null,
                     smallIslandProgressPercent = if (smallOutline) percent else null,
                     notifId = NOTIF_ID,
                     timeoutSecs = if (useModulePanel) 5 else ISLAND_TIMEOUT_SECONDS,
@@ -1707,6 +1829,7 @@ object VolumeIslandHook : BaseHook() {
     private fun cancelIsland() {
         val context = appContext ?: return
         mainHandler.post {
+            clearModeFeedback()
             IslandDispatcher.cancel(context, NOTIF_ID)
             lastStreamType = -1
             lastPercent = -1
