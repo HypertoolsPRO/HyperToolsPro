@@ -2744,6 +2744,15 @@ object VolumeIslandHook : BaseHook() {
         }
         forceStockPanelVisibleUntil =
             SystemClock.uptimeMillis() + STOCK_PANEL_VISIBLE_GRACE_MS
+        // The stock window can have been alpha-hidden on an ordinary volume
+        // change. Restore its real visibility before starting a fresh show;
+        // otherwise showH can early-return against the hidden window state and
+        // leave the expanded content half-laid-out.
+        stockWindowOf(controller)?.let { restoreHiddenStockWindow(it) }
+        // Initialize the stock panel in its expanded form before its window is
+        // attached. Showing first and expanding afterwards lets the collapsed show
+        // animation and the expanded layout fight each other.
+        runCatching { applyNativeVolumePanelExpanded(controller, force = true) }
         val shown = runCatching {
             controller.javaClass
                 .getMethod("showH", Int::class.javaPrimitiveType)
@@ -2758,24 +2767,36 @@ object VolumeIslandHook : BaseHook() {
             return false
         }
         nativePanelSession = true
-        runCatching { applyNativeVolumePanelExpanded(controller) }
-        // Showing the system dialog can go through its lazy re-init path; retry the
-        // expanded state after the dialog's own show animation has settled.
+        runCatching {
+            applyNativeVolumePanelExpanded(controller)
+            refreshNativeVolumeWindow(controller)
+        }
+        // Showing the system dialog can go through its lazy re-init path. The first
+        // update can land before the window is inflated, and a later update without
+        // the force flag is a no-op because mExpanded is already true, leaving the
+        // stock content half-way between its collapsed and expanded layouts. Force
+        // a fresh expanded layout after the dialog has been attached.
         mainHandler.postDelayed({
             if (isStockPanelForcedVisible() && nativeVolumeWindowEnabled()) {
-                runCatching { applyNativeVolumePanelExpanded(controller) }
+                runCatching {
+                    applyNativeVolumePanelExpanded(controller, force = true)
+                    refreshNativeVolumeWindow(controller)
+                }
             }
         }, 350L)
         mainHandler.postDelayed({
             if (isStockPanelForcedVisible() && nativeVolumeWindowEnabled()) {
-                runCatching { applyNativeVolumePanelExpanded(controller) }
+                runCatching {
+                    applyNativeVolumePanelExpanded(controller, force = true)
+                    refreshNativeVolumeWindow(controller)
+                }
             }
         }, 900L)
         cancelIsland()
         return true
     }
 
-    private fun applyNativeVolumePanelExpanded(controller: Any) {
+    private fun applyNativeVolumePanelExpanded(controller: Any, force: Boolean = false) {
         controller.javaClass
             .getMethod(
                 "updateExpandedH",
@@ -2783,7 +2804,19 @@ object VolumeIslandHook : BaseHook() {
                 Boolean::class.javaPrimitiveType,
                 Boolean::class.javaPrimitiveType,
             )
-            .invoke(controller, true, false, false)
+            .invoke(controller, true, false, force)
+    }
+
+    private fun refreshNativeVolumeWindow(controller: Any) {
+        runCatching {
+            controller.javaClass
+                .getMethod("updateVolumePanelSize")
+                .invoke(controller)
+        }
+        val window = stockWindowOf(controller) ?: return
+        val decor = window.decorView
+        decor.requestLayout()
+        decor.invalidate()
     }
 
     private fun shouldHideStock(app: Context): Boolean {
