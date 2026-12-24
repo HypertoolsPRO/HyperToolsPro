@@ -20,6 +20,7 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 - 音量岛系统样式改走系统原生音量面板，并隐藏模块样式专属的布局/音量条设置；模块样式面板固定高度，补齐展开面板下方被裁切的加减音量和静音勿扰控制
 - 修复音量岛 SystemUI 插件类加载：`VolumePanelViewController` 位于 `miui.systemui.plugin` ClassLoader，原先用默认 ClassLoader 找不到导致“禁用系统音量条”Hook 失效；改为扫描系统插件 ClassLoader 安装 Hook
 - 修复展开面板 RemoteViews 未设置高度，导致音量条下方控件被裁切只显示上半截；为面板根视图设置 `setViewLayoutHeight`，并增加面板样式读取日志用于排查
+- 修复音量面板 RemoteViews 槽位：按 HyperIsland 的 j72.M 映射改用 `focusIslandExpandRemoteViews`，不再占用 `focusRemoteViews` 焦点卡片，避免面板在岛外显示且被裁切
 - 将单独岛专属的「岛可展开」「锁屏时不显示」「通知中心显示」「强制覆盖单独岛宽度」「固定宽度」「单独岛背景透明度」「动画刷新率」收纳到「单独岛设置」入口，入口和「前台模型选择」一样仅在显示方式选择「单独岛」时出现
 - 两组桌宠组件在选择器中可分别添加、可同时放置；共享宠物数据、桌宠活动开关和卡片液态玻璃设置
 

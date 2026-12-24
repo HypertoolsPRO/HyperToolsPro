@@ -645,9 +645,12 @@ object VolumeIslandHook : BaseHook() {
                     focusContent = if (showPercent) percentText else "",
                     notificationSilent = true,
                     bypassSceneBehavior = bypassScene,
-                    focusRemoteViews = panelViews,
-                    focusNightRemoteViews = panelViews,
+                    // HyperIsland passes the volume panel as j72.M
+                    // (focusIslandExpandRemoteViews), not as focusRemoteViews.
+                    // Passing it as the main focus card makes it a clipped overlay
+                    // instead of the island's expanded content.
                     focusIslandExpandRemoteViews = panelViews,
+                    islandOnly = !useModulePanel,
                 ),
             )
             if (posted) {
