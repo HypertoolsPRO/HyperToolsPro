@@ -18,6 +18,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.media.AudioManager
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -53,6 +54,7 @@ import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.util.Collections
+import java.util.Locale
 import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.min
@@ -202,6 +204,14 @@ object VolumeIslandHook : BaseHook() {
     private var focusEffectSuppression: FocusEffectSuppression? = null
     private var focusEffectCheckScheduled = false
     private var stockPanelController: WeakReference<Any>? = null
+    private var embeddedVolumeController: Any? = null
+    private var embeddedVolumePanelHost: WeakReference<View>? = null
+    private var embeddedVolumePanelView: WeakReference<View>? = null
+    private var embeddedVolumePanelShownHost: WeakReference<View>? = null
+    private var embeddedVolumeTouchView: WeakReference<View>? = null
+    private var embeddedVolumePanelCreationFailed = false
+    private var creatingEmbeddedVolumeController = false
+    private var embeddedVolumePanelAttachRetries = 0
     private var forceStockPanelVisibleUntil = 0L
     private var nativePanelSession = false
     private var lastPanelHost: String? = null
@@ -332,6 +342,7 @@ object VolumeIslandHook : BaseHook() {
                 result
             }
             hookVolumeController(module, param.defaultClassLoader)
+            hookVolumePanelInflater(module)
             hookClassLoaderDiscovery(module, param.defaultClassLoader)
             hookStockClassLoad(module, param.defaultClassLoader)
             log(module) { "hooked Application.onCreate" }
@@ -439,6 +450,32 @@ object VolumeIslandHook : BaseHook() {
             log(module) { "hooked VolumeDialogControllerImpl volume-show dispatch" }
         }.onFailure {
             logError(module, "volume controller show hook unavailable: ${it.message}")
+        }
+    }
+
+    private fun hookVolumePanelInflater(module: XposedModule) {
+        runCatching {
+            val inflate = LayoutInflater::class.java.getMethod(
+                "inflate",
+                Int::class.javaPrimitiveType,
+                ViewGroup::class.java,
+                Boolean::class.javaPrimitiveType,
+            )
+            module.profiledHook("VolumeIslandHook", inflate).intercept { chain ->
+                val result = chain.proceed()
+                if (chain.args.getOrNull(0) == R.layout.focus_volume_island_panel) {
+                    val root = result as? View
+                    if (root != null && root.id == R.id.volume_panel_root) {
+                        mainHandler.post {
+                            runCatching { ensureEmbeddedNativeVolumePanel(root) }
+                        }
+                    }
+                }
+                result
+            }
+            log(module) { "hooked focus volume panel inflater" }
+        }.onFailure {
+            logError(module, "focus volume panel inflater hook failed: ${it.message}")
         }
     }
 
@@ -811,6 +848,7 @@ object VolumeIslandHook : BaseHook() {
                 if (panelRoot != null) {
                     runCatching { suppressFocusBackground(panelRoot) }
                     runCatching { suppressFocusCardEffects(panelRoot) }
+                    runCatching { ensureEmbeddedNativeVolumePanel(panelRoot) }
                 } else if (!islandPanelMode()) {
                     runCatching { restoreFocusBackground() }
                     runCatching { restoreFocusCardEffects() }
@@ -903,15 +941,26 @@ object VolumeIslandHook : BaseHook() {
 
     private fun expandedPanelHeight(panelRoot: View): Int {
         val ringerOptions = ConfigManager.getBoolean(PREF_RINGER_OPTIONS, true)
-        return (
-            (if (ringerOptions) 344f else 208f) *
-                panelRoot.resources.displayMetrics.density
-            ).roundToInt()
+        val heightDp = if (!embeddedVolumePanelCreationFailed) {
+            // HyperIsland's embedded native system panel is the 328x403dp
+            // control-center presentation.
+            403f
+        } else if (ringerOptions) {
+            344f
+        } else {
+            208f
+        }
+        return (heightDp * panelRoot.resources.displayMetrics.density).roundToInt()
     }
 
-    private fun expandedPanelWidth(panelRoot: View): Int = (
-        VOLUME_PANEL_WIDTH_DP * panelRoot.resources.displayMetrics.density
-        ).roundToInt()
+    private fun expandedPanelWidth(panelRoot: View): Int {
+        val widthDp = if (!embeddedVolumePanelCreationFailed) {
+            328f
+        } else {
+            VOLUME_PANEL_WIDTH_DP
+        }
+        return (widthDp * panelRoot.resources.displayMetrics.density).roundToInt()
+    }
 
     private fun forceExpandedWidth(owner: View, data: Any?, width: Int) {
         runCatching {
@@ -938,6 +987,215 @@ object VolumeIslandHook : BaseHook() {
             }
         }
         runCatching { owner.requestLayout() }
+    }
+
+    private fun findHostFieldValue(host: Any?, name: String): Any? {
+        if (host == null) return null
+        var type: Class<*>? = host.javaClass
+        while (type != null) {
+            val field = runCatching {
+                type.getDeclaredField(name).apply { isAccessible = true }
+            }.getOrNull()
+            if (field != null) return runCatching { field.get(host) }.getOrNull()
+            type = type.superclass
+        }
+        return null
+    }
+
+    private fun pointInView(view: View, rawX: Float, rawY: Float): Boolean {
+        val rect = android.graphics.Rect()
+        return view.getGlobalVisibleRect(rect) && rect.contains(rawX.toInt(), rawY.toInt())
+    }
+
+    private fun dispatchNativeTouch(target: View, event: MotionEvent) {
+        runCatching {
+            val location = IntArray(2)
+            target.getLocationOnScreen(location)
+            val copy = MotionEvent.obtain(event)
+            try {
+                copy.setLocation(event.rawX - location[0], event.rawY - location[1])
+                target.dispatchTouchEvent(copy)
+            } finally {
+                copy.recycle()
+            }
+        }
+    }
+
+    private fun setCustomVolumePanelFallback(panelRoot: View) {
+        val host = panelRoot.findViewById<View>(R.id.volume_panel_native_host)
+        host?.visibility = View.GONE
+        panelRoot.findViewById<View>(R.id.volume_panel_card)?.visibility = View.VISIBLE
+    }
+
+    private fun ensureEmbeddedNativeVolumePanel(panelRoot: View) {
+        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
+        if (!ConfigManager.getBoolean(PREF_PANEL, false)) return
+        if (embeddedVolumePanelCreationFailed) {
+            setCustomVolumePanelFallback(panelRoot)
+            return
+        }
+        val host = panelRoot.findViewById<ViewGroup>(R.id.volume_panel_native_host) ?: return
+        if (embeddedVolumeController == null) {
+            val stock = stockPanelController?.get()
+            if (stock == null) {
+                if (embeddedVolumePanelAttachRetries < 12) {
+                    embeddedVolumePanelAttachRetries++
+                    mainHandler.postDelayed(
+                        { ensureEmbeddedNativeVolumePanel(panelRoot) },
+                        150L,
+                    )
+                } else {
+                    embeddedVolumePanelCreationFailed = true
+                    setCustomVolumePanelFallback(panelRoot)
+                }
+                return
+            }
+            embeddedVolumePanelAttachRetries = 0
+            val contexts = listOf(
+                findHostFieldValue(stock, "mContext") as? Context,
+                findHostFieldValue(stock, "mSystemUIContext") as? Context,
+            )
+            val volumeController = findHostFieldValue(stock, "mController")
+            val statusBar = findHostFieldValue(stock, "mStatusBarStateController")
+            val constructor = stock.javaClass.declaredConstructors.firstOrNull { it.parameterCount == 4 }
+            if (contexts.any { it == null } || volumeController == null ||
+                statusBar == null || constructor == null
+            ) {
+                embeddedVolumePanelCreationFailed = true
+                setCustomVolumePanelFallback(panelRoot)
+                return
+            }
+            constructor.isAccessible = true
+            val args = arrayOf<Any?>(contexts[0], contexts[1], volumeController, statusBar)
+            if (constructor.parameterTypes.indices.any { !constructor.parameterTypes[it].isInstance(args[it]) }) {
+                embeddedVolumePanelCreationFailed = true
+                setCustomVolumePanelFallback(panelRoot)
+                return
+            }
+            creatingEmbeddedVolumeController = true
+            val controller = try {
+                constructor.newInstance(*args)
+            } catch (error: Throwable) {
+                embeddedVolumePanelCreationFailed = true
+                moduleRef?.let { logError(it, "embedded volume controller failed: ${error.message}") }
+                null
+            } finally {
+                creatingEmbeddedVolumeController = false
+            }
+            if (controller == null) {
+                setCustomVolumePanelFallback(panelRoot)
+                return
+            }
+            val initialized = runCatching {
+                controller.javaClass.getMethod("setControlCenterPanel", Boolean::class.javaPrimitiveType)
+                    .invoke(controller, true)
+                controller.javaClass.getMethod("initController", Boolean::class.javaPrimitiveType)
+                    .invoke(controller, false)
+                true
+            }.getOrElse { error ->
+                embeddedVolumePanelCreationFailed = true
+                moduleRef?.let { logError(it, "embedded volume controller init failed: ${error.message}") }
+                false
+            }
+            if (!initialized) {
+                setCustomVolumePanelFallback(panelRoot)
+                return
+            }
+            embeddedVolumeController = controller
+        }
+        val controller = embeddedVolumeController ?: return
+        val nativeView = findHostFieldValue(controller, "mVolumePanelView") as? View
+            ?: findHostFieldValue(controller, "mVolumeView") as? View
+        if (nativeView == null) {
+            embeddedVolumePanelCreationFailed = true
+            setCustomVolumePanelFallback(panelRoot)
+            return
+        }
+        if (nativeView.parent !== host) {
+            (nativeView.parent as? ViewGroup)?.removeView(nativeView)
+            host.removeAllViews()
+            host.addView(
+                nativeView,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
+        host.visibility = View.VISIBLE
+        embeddedVolumePanelHost = WeakReference(host)
+        embeddedVolumePanelView = WeakReference(nativeView)
+        if (!host.isAttachedToWindow) {
+            host.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) {
+                    view.removeOnAttachStateChangeListener(this)
+                    mainHandler.post { ensureEmbeddedNativeVolumePanel(panelRoot) }
+                }
+
+                override fun onViewDetachedFromWindow(view: View) = Unit
+            })
+            return
+        }
+        applyEmbeddedRingerOptions(controller)
+        val showOk = if (embeddedVolumePanelShownHost?.get() !== host) {
+            embeddedVolumePanelShownHost = WeakReference(host)
+            showEmbeddedNativeVolumePanel(controller)
+        } else {
+            true
+        }
+        if (showOk) {
+            panelRoot.findViewById<View>(R.id.volume_panel_card)?.visibility = View.GONE
+        } else {
+            embeddedVolumePanelCreationFailed = true
+            setCustomVolumePanelFallback(panelRoot)
+        }
+    }
+
+    private fun applyEmbeddedRingerOptions(controller: Any) {
+        if (ConfigManager.getBoolean(PREF_RINGER_OPTIONS, true)) return
+        runCatching {
+            val ringerLayout = controller.javaClass
+                .getMethod("getVolumeRingerModeLayout")
+                .invoke(controller) as? View
+            ringerLayout?.visibility = View.GONE
+        }
+    }
+
+    private fun showEmbeddedNativeVolumePanel(controller: Any): Boolean {
+        // Match HyperIsland's embedded system-style path: update the native
+        // controller's expanded state, then start the MiuiVolumeDialogView's own
+        // show transition. Do not call VolumePanelViewController.showH(), which
+        // would start the standalone volume window lifecycle.
+        val expanded = runCatching {
+            controller.javaClass.getMethod(
+                "updateExpandedH",
+                Boolean::class.javaPrimitiveType,
+                Boolean::class.javaPrimitiveType,
+                Boolean::class.javaPrimitiveType,
+            ).invoke(controller, true, true, true)
+            true
+        }.getOrElse { error ->
+            moduleRef?.let {
+                logError(it, "embedded volume panel update failed: ${error.message}")
+            }
+            false
+        }
+        if (!expanded) return false
+        val content = runCatching {
+            controller.javaClass.getMethod("getVolumeContent")
+                .invoke(controller) as? View
+        }.getOrNull()
+        if (content == null) {
+            moduleRef?.let { logError(it, "embedded volume panel content unavailable") }
+            return false
+        }
+        val showOk = runCatching {
+            content.javaClass.getMethod("showH", Runnable::class.java).invoke(content, null)
+        }.isSuccess
+        if (!showOk) {
+            moduleRef?.let { logError(it, "embedded volume panel content show failed") }
+        }
+        return showOk
     }
 
     private fun hookDynamicIslandUi(module: XposedModule, classLoader: ClassLoader) {
@@ -2095,22 +2353,48 @@ object VolumeIslandHook : BaseHook() {
         thumb.translationY = thumbHeight / 2f
     }
 
-    private fun renderPanelTimerActive(root: View, dnd: Boolean, index: Int) {
+    private fun setPanelTimerFillFraction(track: View, fill: View, fraction: Float) {
+        val density = track.resources.displayMetrics.density
+        val trackWidth = track.width.takeIf { it > 0 } ?: (152f * density).roundToInt()
+        val width = (trackWidth * fraction.coerceIn(0f, 1f)).roundToInt()
+        val params = fill.layoutParams
+        if (params.width != width) {
+            params.width = width
+            fill.layoutParams = params
+        }
+    }
+
+    private fun timerProgressFraction(remainingMs: Long): Float {
+        val seconds = ((remainingMs + 999L) / 1_000L).toInt().coerceAtLeast(0)
+        val segments = PANEL_TIMER_MINUTES
+        val maxSeconds = segments.last() * 60
+        if (seconds <= 0) return 0f
+        if (seconds >= maxSeconds) return 1f
+        val segmentCount = segments.lastIndex
+        for (index in 0 until segmentCount) {
+            val low = segments[index] * 60
+            val high = segments[index + 1] * 60
+            if (seconds > low && seconds <= high) {
+                val interpolated = (seconds - low).toFloat() / (high - low)
+                return (interpolated + index) / segmentCount
+            }
+        }
+        return 0f
+    }
+
+    private fun renderPanelTimerActive(root: View, dnd: Boolean, remainingMs: Long) {
         val ids = timerViewIds(dnd)
         val track = root.findViewById<View>(ids.trackId) ?: return
         val text = root.findViewById<TextView>(ids.textId) ?: return
         text.visibility = View.VISIBLE
-        text.text = timerLabel(root.context, PANEL_TIMER_MINUTES[index])
-        text.setTextColor(Color.WHITE)
-        root.findViewById<View>(ids.fillId)?.visibility = View.GONE
+        text.text = formatTimerRemaining(remainingMs)
+        text.setTextColor(Color.argb(0xC4, 0, 0, 0))
         root.findViewById<View>(ids.ticksId)?.visibility = View.GONE
+        root.findViewById<View>(ids.thumbId)?.visibility = View.GONE
         root.findViewById<View>(ids.tooltipId)?.visibility = View.GONE
-        root.findViewById<ImageView>(ids.thumbId)?.let { thumb ->
-            positionPanelTimerThumb(
-                track,
-                thumb,
-                index / (PANEL_TIMER_MINUTES.size - 1).toFloat(),
-            )
+        root.findViewById<View>(ids.fillId)?.let { fill ->
+            fill.visibility = View.VISIBLE
+            setPanelTimerFillFraction(track, fill, timerProgressFraction(remainingMs))
         }
     }
 
@@ -2137,7 +2421,7 @@ object VolumeIslandHook : BaseHook() {
 
     private fun renderPanelTimerState(root: View, dnd: Boolean, state: TimerUiState) {
         if (state.active) {
-            renderPanelTimerActive(root, dnd, state.index)
+            renderPanelTimerActive(root, dnd, state.remainingMs)
         } else {
             renderPanelTimerIdle(root, dnd)
         }
@@ -2172,7 +2456,11 @@ object VolumeIslandHook : BaseHook() {
                 if (index !in 1..PANEL_TIMER_MINUTES.lastIndex) {
                     index = resolveActiveTimerIndex(app, dnd, localEnd - now)
                 }
-                return TimerUiState(active = true, index = index)
+                return TimerUiState(
+                    active = true,
+                    index = index,
+                    remainingMs = (localEnd - now).coerceAtLeast(1L),
+                )
             }
             if (dnd) {
                 dndTimerEndAt = 0L
@@ -2191,7 +2479,11 @@ object VolumeIslandHook : BaseHook() {
             } else {
                 silentTimerEndAt = endAt
             }
-            return TimerUiState(active = true, index = index)
+            return TimerUiState(
+                active = true,
+                index = index,
+                remainingMs = remainMs.coerceAtLeast(1L),
+            )
         }
         if (dnd) {
             dndTimerSegment = -1
@@ -2305,6 +2597,14 @@ object VolumeIslandHook : BaseHook() {
             if (PANEL_TIMER_MINUTES[index] >= minutes) return index
         }
         return PANEL_TIMER_MINUTES.lastIndex
+    }
+
+    private fun formatTimerRemaining(remainMs: Long): String {
+        val seconds = ((remainMs + 999L) / 1_000L).coerceAtLeast(0L)
+        val hours = seconds / 3600L
+        val minutes = (seconds % 3600L) / 60L
+        val secs = seconds % 60L
+        return String.format(Locale.US, "%d:%02d:%02d", hours, minutes, secs)
     }
 
     private fun panelTimerHint(): String {
@@ -2422,6 +2722,30 @@ object VolumeIslandHook : BaseHook() {
         if (islandTouchKind != 0 && islandTouchWindow?.get() !== window) {
             clearIslandTouch()
         }
+        val nativeHost = embeddedVolumePanelHost?.get()
+        if (nativeHost != null && nativeHost.isAttachedToWindow && nativeHost.isShown) {
+            val action = event.actionMasked
+            if (action == MotionEvent.ACTION_DOWN) {
+                embeddedVolumeTouchView = null
+                if (!pointInView(nativeHost, event.rawX, event.rawY)) {
+                    return false
+                }
+                val target = embeddedVolumePanelView?.get() ?: return true
+                embeddedVolumeTouchView = WeakReference(target)
+                dispatchNativeTouch(target, event)
+                return true
+            }
+            val target = embeddedVolumeTouchView?.get()
+            if (target != null) {
+                dispatchNativeTouch(target, event)
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    embeddedVolumeTouchView = null
+                }
+                return true
+            }
+            return false
+        }
+        embeddedVolumeTouchView = null
         if (timerTouchIndex >= 0 && timerTouchWindow?.get() === window) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
@@ -2549,6 +2873,7 @@ object VolumeIslandHook : BaseHook() {
     private data class TimerUiState(
         val active: Boolean,
         val index: Int,
+        val remainingMs: Long = 0L,
     )
 
     private fun findIslandTapTarget(window: View, rawX: Float, rawY: Float): IslandTapTarget? {
@@ -2906,10 +3231,14 @@ object VolumeIslandHook : BaseHook() {
             methods.forEach { method ->
                 module.profiledHook("VolumeIslandHook", method).intercept { chain ->
                     val result = chain.proceed()
-                    chain.thisObject?.let {
-                        stockPanelController = WeakReference(it)
+                    if (!creatingEmbeddedVolumeController &&
+                        chain.thisObject !== embeddedVolumeController
+                    ) {
+                        chain.thisObject?.let {
+                            stockPanelController = WeakReference(it)
+                        }
+                        applyStockWindowVisibility(chain.thisObject)
                     }
-                    applyStockWindowVisibility(chain.thisObject)
                     result
                 }
             }
@@ -2925,8 +3254,10 @@ object VolumeIslandHook : BaseHook() {
                 controller.declaredConstructors.forEach { constructor ->
                     module.profiledHook("VolumeIslandHook", constructor).intercept { chain ->
                         val result = chain.proceed()
-                        chain.thisObject?.let {
-                            stockPanelController = WeakReference(it)
+                        if (!creatingEmbeddedVolumeController) {
+                            chain.thisObject?.let {
+                                stockPanelController = WeakReference(it)
+                            }
                         }
                         result
                     }
@@ -3814,9 +4145,23 @@ object VolumeIslandHook : BaseHook() {
             }
             applyPanelTimerRemoteState(views, moduleContext)
         }
+        val nativeAvailable = !embeddedVolumePanelCreationFailed
+        views.setViewVisibility(
+            R.id.volume_panel_card,
+            if (nativeAvailable) View.GONE else View.VISIBLE,
+        )
+        views.setViewVisibility(
+            R.id.volume_panel_native_host,
+            if (nativeAvailable) View.VISIBLE else View.GONE,
+        )
         val panelHeightPx = (
-            (if (ringerOptions) 344f else 208f) *
-                moduleContext.resources.displayMetrics.density
+            (if (nativeAvailable) {
+                403f
+            } else if (ringerOptions) {
+                344f
+            } else {
+                208f
+            }) * moduleContext.resources.displayMetrics.density
             ).roundToInt()
         views.setViewLayoutHeight(
             R.id.volume_panel_root,
@@ -3836,28 +4181,29 @@ object VolumeIslandHook : BaseHook() {
             val endAt = if (dnd) dndTimerEndAt else silentTimerEndAt
             val rawIndex = if (dnd) dndTimerSegment else silentTimerSegment
             val active = endAt > now && rawIndex in 1..PANEL_TIMER_MINUTES.lastIndex
+            val remainingMs = (endAt - now).coerceAtLeast(1L)
             views.setTextViewText(ids.textId, if (active) {
-                timerLabel(context, PANEL_TIMER_MINUTES[rawIndex])
+                formatTimerRemaining(remainingMs)
             } else {
                 hint
             })
-            views.setTextColor(ids.textId, Color.WHITE)
-            views.setViewVisibility(ids.fillId, View.GONE)
+            views.setTextColor(
+                ids.textId,
+                if (active) Color.argb(0xC4, 0, 0, 0) else Color.WHITE,
+            )
             views.setViewVisibility(ids.ticksId, View.GONE)
             views.setViewVisibility(ids.tooltipId, View.GONE)
+            views.setViewVisibility(ids.thumbId, View.GONE)
             if (active) {
-                val marginDp = (
-                    rawIndex / (PANEL_TIMER_MINUTES.size - 1).toFloat() * 152f - 12f
-                    ).coerceAtLeast(0f)
-                views.setViewVisibility(ids.thumbId, View.VISIBLE)
-                views.setViewLayoutMargin(
-                    ids.thumbId,
-                    RemoteViews.MARGIN_LEFT,
-                    marginDp,
+                val fraction = timerProgressFraction(remainingMs)
+                views.setViewVisibility(ids.fillId, View.VISIBLE)
+                views.setViewLayoutWidth(
+                    ids.fillId,
+                    fraction * 152f,
                     TypedValue.COMPLEX_UNIT_DIP,
                 )
             } else {
-                views.setViewVisibility(ids.thumbId, View.GONE)
+                views.setViewVisibility(ids.fillId, View.GONE)
             }
         }
     }

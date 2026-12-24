@@ -45,6 +45,8 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 - 移除「展开面板容器」选项和系统原生面板窗口模式，音量岛固定走岛内展开，旧配置不再生效
 - 修复岛内滑动定时锁存：设置后用本地截止时间和分段保持选中时长、滑块位置，写入原生 `last_count_down_time` 并调用原生静音/勿扰定时接口，另加到期关闭兜底任务，不再回退到「滑动定时」
 - 音量岛显示改为沿用 HyperIsland 官方的音量岛触发逻辑：监听 `VolumeDialogControllerImpl.onVolumeChangedW` 的音频流/标志，在系统 `mCallbacks.onShowRequested` 分发卷显示请求（reason=音量变化且带 `FLAG_SHOW_UI`）时显示；不再等待原生 `VolumePanelViewController.showH`，因此全屏视频（如 QQ/微信里打开的视频）中原生音量窗口不真正弹出而系统已经发出显示请求的场景也能显示；没有该显示请求的媒体/通话场景切换仍不触发
+- 音量岛展开面板按 HyperIsland 的系统样式实现：在岛内注入官方原生 `VolumePanelViewController`（control-center 模式和 328×403dp 原生展开尺寸），滑块、静音/勿扰、滑动定时全部使用系统原生视图与 `TimerSeekBar`/`TimerItem`；原有 252×344dp 自绘卡片仅作为原生面板不可用时的兜底
+- 自绘兜底定时同步系统逻辑：拖动时显示分段时长与滑块，松手后隐藏滑块并显示 `H:MM:SS` 倒计时和按系统分段比例推进的进度
 - 将单独岛专属的「岛可展开」「锁屏时不显示」「通知中心显示」「强制覆盖单独岛宽度」「固定宽度」「单独岛背景透明度」「动画刷新率」收纳到「单独岛设置」入口，入口和「前台模型选择」一样仅在显示方式选择「单独岛」时出现
 - 两组桌宠组件在选择器中可分别添加、可同时放置；共享宠物数据、桌宠活动开关和卡片液态玻璃设置
 
