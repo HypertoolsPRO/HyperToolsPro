@@ -38,6 +38,7 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 - 修复展开面板被裁到约一半高度：聚焦通知的展开高度取自 focus view，而不是 `focusIslandExpandRemoteViews` 的 344/208dp；新增 `DynamicIslandBaseContentView.updateExpandedSize` 拦截，在识别到本模块音量面板时同步面板高度，底部静音/勿扰按钮与滑动定时恢复完整显示
 - 新增「展开面板容器」两种模式：岛内模式保留当前音量岛展开，并在音量面板显示期间临时把 `DynamicIslandBackgroundView` 的暗色背景 drawable 替换为透明；系统原生模式仍在音量键时显示音量岛，但点按音量条后会强制调用原生 `VolumePanelViewController`，将其窗口展开，期间不再显示自定义音量岛，并自动处理隐藏/恢复原生窗口
 - 黑底残留修复：focus 卡片的暗色来自 `DynamicIslandExpandedView` 里的 `LightBgView` 效果层与展开视图自身模糊/背景，仅清 `DynamicIslandBackgroundView` 的 drawable 不够。现同时隐藏光照渲染子层、临时清空 focus 展开祖先的背景并恢复；原生窗口模式增加当前大/小岛状态定位、通知 contentIntent 回退与原生控制器构造捕获
+- 岛内展开面板改为居中：在 `updateExpandedSize` 里同时强制展开宽度为 252dp，卡片去掉右侧 8dp 边距并水平居中；固定宽度分支下补设 `expandedViewMarginHorizontal`，使展开岛本体缩到卡片大小并居中（高度仍为 344/208dp），避免右侧大块空背景
 - 将单独岛专属的「岛可展开」「锁屏时不显示」「通知中心显示」「强制覆盖单独岛宽度」「固定宽度」「单独岛背景透明度」「动画刷新率」收纳到「单独岛设置」入口，入口和「前台模型选择」一样仅在显示方式选择「单独岛」时出现
 - 两组桌宠组件在选择器中可分别添加、可同时放置；共享宠物数据、桌宠活动开关和卡片液态玻璃设置
 

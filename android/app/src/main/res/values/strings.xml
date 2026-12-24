@@ -392,7 +392,7 @@
     <string name="volume_island_stock_landscape">Use system volume panel in landscape</string>
     <string name="volume_island_panel">Expanded volume panel</string>
     <string name="volume_island_panel_host">Expanded panel container</string>
-    <string name="volume_island_panel_host_summary">In-island removes the focus dark backdrop; system window forces the stock volume panel open (higher compatibility risk).</string>
+    <string name="volume_island_panel_host_summary">In-island shrinks the expanded island to the card size and centers it without the focus backdrop; system window forces the stock volume panel open (higher compatibility risk).</string>
     <string name="volume_island_panel_host_island">In island (no dark backdrop)</string>
     <string name="volume_island_panel_host_system">System volume window (experimental)</string>
     <string name="volume_island_ringer_options">Show silent and DND options</string>

@@ -101,6 +101,7 @@ object VolumeIslandHook : BaseHook() {
     private const val PANEL_NATIVE_REQUEST_CODE = 0x56640
     private const val STOCK_VOLUME_PANEL_CLASS = "com.android.systemui.miui.volume.VolumePanelViewController"
     private const val VOLUME_ISLAND_MARKER = "\u200B"
+    private const val VOLUME_PANEL_WIDTH_DP = 252f
     private const val VOLUME_DND_GAP_DP = 8f
     private const val VOLUME_ISLAND_ICON_SIZE_DP = 23f
     private const val VOLUME_DND_RIGHT_INSET_DP = 4f
@@ -741,8 +742,14 @@ object VolumeIslandHook : BaseHook() {
                 val panelHeight = panelRoot?.let {
                     runCatching { expandedPanelHeight(it) }.getOrNull()
                 }
+                val panelWidth = panelRoot?.let {
+                    runCatching { expandedPanelWidth(it) }.getOrNull()
+                }
                 if (panelHeight != null && chain.args.size > 1) {
                     runCatching { chain.args[1] = panelHeight }
+                }
+                if (panelWidth != null && chain.args.isNotEmpty()) {
+                    runCatching { chain.args[0] = panelWidth }
                 }
                 val result = chain.proceed()
                 if (panelHeight != null && owner != null) {
@@ -764,6 +771,16 @@ object VolumeIslandHook : BaseHook() {
                                 }
                             }
                         }
+                    }
+                }
+                if (panelWidth != null && owner != null) {
+                    val actualWidth = runCatching {
+                        owner.javaClass
+                            .getMethod("getExpandedViewWidth")
+                            .invoke(owner) as? Int
+                    }.getOrNull()
+                    if (actualWidth != panelWidth) {
+                        runCatching { forceExpandedWidth(owner, data, panelWidth) }
                     }
                 }
                 result
@@ -814,6 +831,37 @@ object VolumeIslandHook : BaseHook() {
             (if (ringerOptions) 344f else 208f) *
                 panelRoot.resources.displayMetrics.density
             ).roundToInt()
+    }
+
+    private fun expandedPanelWidth(panelRoot: View): Int = (
+        VOLUME_PANEL_WIDTH_DP * panelRoot.resources.displayMetrics.density
+        ).roundToInt()
+
+    private fun forceExpandedWidth(owner: View, data: Any?, width: Int) {
+        runCatching {
+            owner.javaClass
+                .getMethod("setExpandedViewWidth", Int::class.javaPrimitiveType)
+                .invoke(owner, width)
+        }
+        val screenWidth = owner.resources.displayMetrics.widthPixels
+        val margin = ((screenWidth - width) / 2).coerceAtLeast(0)
+        runCatching {
+            owner.javaClass
+                .getMethod(
+                    "setExpandedViewMarginHorizontal",
+                    Int::class.javaPrimitiveType,
+                )
+                .invoke(owner, margin)
+        }
+        for (getter in listOf("getView", "getFakeView")) {
+            val target = reflectedView(data ?: return, getter) ?: continue
+            runCatching {
+                val params = target.layoutParams ?: return@runCatching
+                params.width = width
+                target.layoutParams = params
+            }
+        }
+        runCatching { owner.requestLayout() }
     }
 
     private fun hookDynamicIslandUi(module: XposedModule, classLoader: ClassLoader) {
