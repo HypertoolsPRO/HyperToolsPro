@@ -105,6 +105,8 @@ object VolumeIslandHook : BaseHook() {
         "miui.systemui.dynamicisland.window.DynamicIslandWindowView"
     private const val DYNAMIC_ISLAND_CONTENT_CLASS =
         "miui.systemui.dynamicisland.window.content.DynamicIslandContentView"
+    private const val DYNAMIC_ISLAND_BASE_CONTENT_CLASS =
+        "miui.systemui.dynamicisland.window.content.DynamicIslandBaseContentView"
     private const val DEVICE_NOTIFICATION_LISTENER_CLASS =
         "com.android.systemui.devicenotification.listener.DeviceNotificationListenerImpl"
     private const val ISLAND_TOUCH_RINGER = 1
@@ -170,6 +172,8 @@ object VolumeIslandHook : BaseHook() {
     private val hookedIslandHolders: MutableSet<Class<*>> =
         Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
     private val hookedIslandContents: MutableSet<Class<*>> =
+        Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+    private val hookedExpandedSizeClasses: MutableSet<Class<*>> =
         Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
     private val hookedNativeSilentDndClasses: MutableSet<Class<*>> =
         Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
@@ -252,6 +256,15 @@ object VolumeIslandHook : BaseHook() {
             logError(module, "hook failed: ${it.message}")
         }
         runCatching {
+            hookPanelExpandedSize(module, param.defaultClassLoader)
+            HookUtils.hookDynamicClassLoaders(
+                module,
+                ClassLoader.getSystemClassLoader(),
+            ) { classLoader -> hookPanelExpandedSize(module, classLoader) }
+        }.onFailure {
+            logError(module, "panel expanded size hook setup failed: ${it.message}")
+        }
+        runCatching {
             HookUtils.hookDynamicClassLoaders(
                 module,
                 ClassLoader.getSystemClassLoader(),
@@ -292,6 +305,100 @@ object VolumeIslandHook : BaseHook() {
         }.onFailure {
             logError(module, "volume controller hook unavailable: ${it.message}")
         }
+    }
+
+    private fun hookPanelExpandedSize(module: XposedModule, classLoader: ClassLoader) {
+        val base = runCatching {
+            classLoader.loadClass(DYNAMIC_ISLAND_BASE_CONTENT_CLASS)
+        }.getOrNull() ?: return
+        if (!hookedExpandedSizeClasses.add(base)) return
+        val updateExpandedSize = base.declaredMethods.firstOrNull { method ->
+            method.name == "updateExpandedSize" &&
+                method.parameterCount == 3 &&
+                method.parameterTypes.getOrNull(0) == Int::class.javaPrimitiveType &&
+                method.parameterTypes.getOrNull(1) == Int::class.javaPrimitiveType
+        } ?: return
+        runCatching {
+            module.profiledHook("VolumeIslandHook", updateExpandedSize).intercept { chain ->
+                val owner = chain.thisObject as? View
+                val data = chain.args.getOrNull(2)
+                val panelRoot = runCatching { findVolumePanelRoot(owner, data) }.getOrNull()
+                val panelHeight = panelRoot?.let {
+                    runCatching { expandedPanelHeight(it) }.getOrNull()
+                }
+                if (panelHeight != null && chain.args.size > 1) {
+                    runCatching { chain.args[1] = panelHeight }
+                }
+                val result = chain.proceed()
+                if (panelHeight != null && owner != null) {
+                    // FocusNotifPreHandler derives the focus card height from the
+                    // notification view, not the expand RemoteViews. Keep the expanded
+                    // focus card in sync with the 344dp/208dp panel we inflated.
+                    runCatching {
+                        owner.javaClass
+                            .getMethod("setExpandedViewHeight", Int::class.javaPrimitiveType)
+                            .invoke(owner, panelHeight)
+                    }
+                    panelRoot?.let { root ->
+                        runCatching {
+                            root.layoutParams?.let { params ->
+                                if (params.height != panelHeight) {
+                                    params.height = panelHeight
+                                    root.layoutParams = params
+                                    root.requestLayout()
+                                }
+                            }
+                        }
+                    }
+                }
+                result
+            }
+        }.onFailure {
+            logError(module, "panel expanded size hook failed: ${it.message}")
+        }
+    }
+
+    private fun findVolumePanelRoot(owner: View?, data: Any?): View? {
+        val roots = ArrayList<View>()
+        data?.let { value ->
+            reflectedView(value, "getView")?.let(roots::add)
+            reflectedView(value, "getFakeView")?.let(roots::add)
+        }
+        owner?.let { view ->
+            reflectedView(view, "getExpandedView")?.let(roots::add)
+            reflectedView(view, "getFakeExpandedView")?.let(roots::add)
+        }
+        for (root in roots) {
+            findVolumePanelRootIn(root)?.let { return it }
+        }
+        return owner?.let(::findVolumePanelRootIn)
+    }
+
+    private fun reflectedView(value: Any, getter: String): View? = runCatching {
+        value.javaClass.getMethod(getter).invoke(value) as? View
+    }.getOrNull()
+
+    private fun findVolumePanelRootIn(view: View, depth: Int = 0): View? {
+        if (depth > 12) return null
+        if (view.id == R.id.volume_panel_root &&
+            view.findViewById<View>(R.id.volume_panel_columns) != null
+        ) {
+            return view
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findVolumePanelRootIn(view.getChildAt(index), depth + 1)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun expandedPanelHeight(panelRoot: View): Int {
+        val ringerOptions = ConfigManager.getBoolean(PREF_RINGER_OPTIONS, true)
+        return (
+            (if (ringerOptions) 344f else 208f) *
+                panelRoot.resources.displayMetrics.density
+            ).roundToInt()
     }
 
     private fun hookDynamicIslandUi(module: XposedModule, classLoader: ClassLoader) {

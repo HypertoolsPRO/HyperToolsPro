@@ -35,6 +35,7 @@ import ReleaseHistory from './.vitepress/components/ReleaseHistory.vue'
 - 修复音量岛展开面板：展开视图改用全宽宿主、252dp 面板卡片靠右布局；面板拖动只在超级岛真正处于 Expanded 状态时接管，避免预加载的隐藏面板吞掉点岛/音量条点击。对照 HyperIsland 3.4.2，其展开内容同样经 `focusIslandExpandRemoteViews` 下发并以 fill_parent 布局；本模块补齐了对应布局条件并保留点击分段兜底
 - 清理音量岛设置和接口：移除与展开面板冲突的「音量面板样式（模块/系统）」、已失效的面板布局/音量条样式/百分比选项，以及只供旧面板使用的页签、加减、静音勿扰动作与配置键；系统样式原先走系统音量窗却可能被「禁用系统音量条」隐藏，导致点岛后既无模块面板也无系统展开项
 - 修复音量岛消失：RemoteViews 的通知 inflate 白名单不允许 `android.view.View`，新面板里的透明点击分段/填充用了 `<View>`，导致 FocusNotifPreHandler inflate 整个面板失败并拒绝发布 focus 通知；这些元素改为允许的 `ImageView`，面板恢复显示并可供展开
+- 修复展开面板被裁到约一半高度：聚焦通知的展开高度取自 focus view，而不是 `focusIslandExpandRemoteViews` 的 344/208dp；新增 `DynamicIslandBaseContentView.updateExpandedSize` 拦截，在识别到本模块音量面板时同步面板高度，底部静音/勿扰按钮与滑动定时恢复完整显示
 - 将单独岛专属的「岛可展开」「锁屏时不显示」「通知中心显示」「强制覆盖单独岛宽度」「固定宽度」「单独岛背景透明度」「动画刷新率」收纳到「单独岛设置」入口，入口和「前台模型选择」一样仅在显示方式选择「单独岛」时出现
 - 两组桌宠组件在选择器中可分别添加、可同时放置；共享宠物数据、桌宠活动开关和卡片液态玻璃设置
 
