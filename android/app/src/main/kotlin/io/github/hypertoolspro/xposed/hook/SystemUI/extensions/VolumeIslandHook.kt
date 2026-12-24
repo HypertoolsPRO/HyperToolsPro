@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.LruCache
+import android.util.TypedValue
 import io.github.hypertoolspro.R
 import io.github.hypertoolspro.xposed.ConfigManager
 import io.github.hypertoolspro.xposed.diagnostics.profiledHook
@@ -36,6 +37,8 @@ import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -76,6 +79,7 @@ object VolumeIslandHook : BaseHook() {
     private const val EXTRA_PANEL_DELTA = "panel_delta"
     private const val EXTRA_PANEL_PAGE = "panel_page"
     private const val EXTRA_PANEL_RINGER = "panel_ringer"
+    private const val STOCK_VOLUME_PANEL_CLASS = "com.android.systemui.miui.volume.VolumePanelViewController"
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val volumeBarCache = LruCache<String, Icon>(48)
@@ -83,19 +87,25 @@ object VolumeIslandHook : BaseHook() {
 
     @Volatile private var moduleRef: XposedModule? = null
     @Volatile private var appContext: Context? = null
+    @Volatile private var baseClassLoader: ClassLoader? = null
+    @Volatile private var pluginClassLoader: ClassLoader? = null
+    @Volatile private var stockWindowHooked = false
+    @Volatile private var stockWindowHookError: Throwable? = null
     @Volatile private var registered = false
     @Volatile private var initialized = false
     private var lastStreamType = -1
     private var lastPercent = -1
     private var lastShownAt = 0L
+    private var lastPanelStyleForLog: String? = null
     private var selectedPanelPage = 0
 
-    @Volatile private var stockNeedShowDialogField: Field? = null
-    @Volatile private var stockControllerField: Field? = null
-    @Volatile private var stockDialogField: Field? = null
+    private val stockFieldsByClass: MutableMap<Class<*>, StockFields> =
+        Collections.synchronizedMap(WeakHashMap())
     private var hiddenStockWindow: WeakReference<Window>? = null
     private var hiddenStockAlpha = 1f
     private var hiddenStockFlags = 0
+    private val hookedStockLoaders: MutableMap<ClassLoader, Boolean> =
+        Collections.synchronizedMap(WeakHashMap())
 
     override fun getTag() = TAG
 
@@ -106,6 +116,7 @@ object VolumeIslandHook : BaseHook() {
             initialized = true
         }
         moduleRef = module
+        baseClassLoader = param.defaultClassLoader
         listOf(
             PREF_ENABLED,
             PREF_PRIORITY,
@@ -127,7 +138,8 @@ object VolumeIslandHook : BaseHook() {
                 result
             }
             hookVolumeController(module, param.defaultClassLoader)
-            hookStockVolumeWindow(module, param.defaultClassLoader)
+            hookClassLoaderDiscovery(module, param.defaultClassLoader)
+            hookStockClassLoad(module, param.defaultClassLoader)
             log(module) { "hooked Application.onCreate" }
         }.onFailure {
             initialized = false
@@ -163,19 +175,102 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
-    private fun hookStockVolumeWindow(module: XposedModule, classLoader: ClassLoader) {
+    private fun hookClassLoaderDiscovery(module: XposedModule, base: ClassLoader) {
+        val names = listOf(
+            "dalvik.system.BaseDexClassLoader",
+            "dalvik.system.PathClassLoader",
+            "dalvik.system.DexClassLoader",
+            "dalvik.system.DelegateLastClassLoader",
+        )
+        names.forEach { name ->
+            runCatching {
+                val type = Class.forName(name, false, base)
+                type.declaredConstructors.forEach { constructor ->
+                    module.profiledHook("VolumeIslandHook", constructor).intercept { chain ->
+                        val result = chain.proceed()
+                        val loader = chain.thisObject as? ClassLoader
+                        if (loader != null) tryHookStockWindowLoader(module, loader)
+                        result
+                    }
+                }
+            }
+        }
+    }
+
+    private fun hookStockClassLoad(module: XposedModule, base: ClassLoader) {
         runCatching {
+            val type = Class.forName("dalvik.system.BaseDexClassLoader", false, base)
+            val method = type.getDeclaredMethod("findClass", String::class.java)
+                .apply { isAccessible = true }
+            module.profiledHook("VolumeIslandHook", method).intercept { chain ->
+                val className = chain.args.getOrNull(0) as? String
+                val result = chain.proceed()
+                if (className == STOCK_VOLUME_PANEL_CLASS) {
+                    val loader = chain.thisObject as? ClassLoader
+                    if (loader != null) tryHookStockWindowLoader(module, loader)
+                }
+                result
+            }
+        }
+    }
+
+    private fun tryHookStockWindowLoader(module: XposedModule, loader: ClassLoader): Boolean {
+        if (hookedStockLoaders.containsKey(loader)) return true
+        val controller = runCatching { loader.loadClass(STOCK_VOLUME_PANEL_CLASS) }.getOrNull()
+            ?: return false
+        val definingLoader = controller.classLoader ?: loader
+        if (hookedStockLoaders.containsKey(definingLoader)) return true
+        val installed = hookStockVolumeWindow(module, definingLoader)
+        if (installed) {
+            hookedStockLoaders[definingLoader] = true
+            stockWindowHooked = true
+            log(module) {
+                "stock volume window hooked via discovered ${definingLoader.javaClass.name}"
+            }
+        }
+        return installed
+    }
+
+    private fun scheduleStockWindowHook(module: XposedModule, app: Context, attempt: Int) {
+        if (stockWindowHooked || attempt > 40) {
+            if (!stockWindowHooked) {
+                logError(
+                    module,
+                    "stock volume window hook unavailable after retries: ${stockWindowHookError?.message}",
+                )
+            }
+            return
+        }
+        val loaders = buildList {
+            baseClassLoader?.let(::add)
+            runCatching { Thread.currentThread().contextClassLoader }.getOrNull()?.let(::add)
+            runCatching { app.classLoader }.getOrNull()?.let(::add)
+            (pluginClassLoader ?: runCatching {
+                app.createPackageContext("miui.systemui.plugin", 0).classLoader
+            }.getOrNull())?.let {
+                pluginClassLoader = it
+                add(it)
+            }
+        }.distinct()
+        val installed = loaders.any { loader -> tryHookStockWindowLoader(module, loader) }
+        if (installed) return
+        if (stockWindowHookError == null) {
+            stockWindowHookError = ClassNotFoundException(STOCK_VOLUME_PANEL_CLASS)
+        }
+        mainHandler.postDelayed(
+            { scheduleStockWindowHook(module, app, attempt + 1) },
+            750L,
+        )
+    }
+
+    private fun hookStockVolumeWindow(module: XposedModule, classLoader: ClassLoader): Boolean {
+        return runCatching {
             val controller = classLoader.loadClass(
-                "com.android.systemui.miui.volume.VolumePanelViewController",
+                STOCK_VOLUME_PANEL_CLASS,
             )
-            val needShow = controller.getDeclaredField("mNeedShowDialog").apply { isAccessible = true }
-            val dialogController = controller.getDeclaredField("mVolumePanelDialogController")
-                .apply { isAccessible = true }
-            val dialog = dialogController.type.getDeclaredField("mVolumePanelDialog")
-                .apply { isAccessible = true }
-            stockNeedShowDialogField = needShow
-            stockControllerField = dialogController
-            stockDialogField = dialog
+            if (stockFieldsFor(controller) == null) {
+                throw NoSuchFieldException("volume panel dialog fields")
+            }
             val methods = buildList {
                 runCatching { controller.getMethod("showH", Int::class.java) }
                     .getOrNull()?.let(::add)
@@ -191,9 +286,10 @@ object VolumeIslandHook : BaseHook() {
                     result
                 }
             }
-            log(module) { "hooked VolumePanelViewController window visibility" }
-        }.onFailure {
-            logError(module, "stock volume window hook unavailable: ${it.message}")
+            true
+        }.getOrElse {
+            stockWindowHookError = it
+            false
         }
     }
 
@@ -203,11 +299,30 @@ object VolumeIslandHook : BaseHook() {
         if (shouldHideStock(app)) hideStockWindow(window) else restoreHiddenStockWindow(window)
     }
 
+    private data class StockFields(
+        val needShowDialog: Field,
+        val dialogController: Field,
+        val dialog: Field,
+    )
+
+    private fun stockFieldsFor(type: Class<*>): StockFields? {
+        stockFieldsByClass[type]?.let { return it }
+        return runCatching {
+            val needShow = type.getDeclaredField("mNeedShowDialog").apply { isAccessible = true }
+            val dialogController = type.getDeclaredField("mVolumePanelDialogController")
+                .apply { isAccessible = true }
+            val dialog = dialogController.type.getDeclaredField("mVolumePanelDialog")
+                .apply { isAccessible = true }
+            StockFields(needShow, dialogController, dialog).also { stockFieldsByClass[type] = it }
+        }.getOrNull()
+    }
+
     private fun stockWindowOf(host: Any?): Window? = runCatching {
         if (host == null) return@runCatching null
-        if (stockNeedShowDialogField?.getBoolean(host) != true) return@runCatching null
-        val dialogController = stockControllerField?.get(host) ?: return@runCatching null
-        val dialog = stockDialogField?.get(dialogController) as? Dialog ?: return@runCatching null
+        val fields = stockFieldsFor(host.javaClass) ?: return@runCatching null
+        if (fields.needShowDialog.getBoolean(host) != true) return@runCatching null
+        val dialogController = fields.dialogController.get(host) ?: return@runCatching null
+        val dialog = fields.dialog.get(dialogController) as? Dialog ?: return@runCatching null
         dialog.window
     }.getOrNull()
 
@@ -291,6 +406,7 @@ object VolumeIslandHook : BaseHook() {
             }
             registered = true
             log(module) { "volume receiver registered, enabled=${ConfigManager.getBoolean(PREF_ENABLED, false)}" }
+            scheduleStockWindowHook(module, app, 0)
         }
     }
 
@@ -480,6 +596,12 @@ object VolumeIslandHook : BaseHook() {
         }
         val bypassScene = priorityValue == "max"
         val useModulePanel = panel && panelStyle == "module"
+        if (lastPanelStyleForLog != panelStyle) {
+            lastPanelStyleForLog = panelStyle
+            moduleRef?.let { module ->
+                log(module) { "volume panel style read: $panelStyle, modulePanel=$useModulePanel" }
+            }
+        }
         val panelViews = if (useModulePanel) {
             runCatching {
                 buildVolumePanel(
@@ -694,6 +816,8 @@ object VolumeIslandHook : BaseHook() {
         if (panelStyle == "system") {
             views.setInt(R.id.volume_panel_root, "setBackgroundColor", Color.TRANSPARENT)
         }
+        val panelHeight = (340f * moduleContext.resources.displayMetrics.density).roundToInt()
+        views.setViewLayoutHeight(R.id.volume_panel_root, panelHeight.toFloat(), TypedValue.COMPLEX_UNIT_PX)
         return views
     }
 
