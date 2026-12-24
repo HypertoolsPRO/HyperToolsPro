@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="volume_island_dnd_clone" type="id" />
+    <item name="volume_island_dnd_original" type="id" />
+    <item name="volume_island_ringer_container" type="id" />
+</resources>

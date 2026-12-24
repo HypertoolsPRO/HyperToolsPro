@@ -15,12 +15,14 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.DynamicDrawableSpan
 import android.text.style.ImageSpan
+import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -107,6 +109,22 @@ object VolumeIslandHook : BaseHook() {
     private const val ISLAND_TOUCH_RINGER = 1
     private const val ISLAND_TOUCH_DND = 2
     private const val ISLAND_INTERACTION_WINDOW_MS = 15_000L
+    private const val DND_EXTRA_GAP_DP = 8f
+    private val DND_HOLDER_CLASSES = arrayOf(
+        "miui.systemui.dynamicisland.module.IslandIconViewHolder",
+        "miui.systemui.dynamicisland.module.IslandImageTextViewHolder",
+        "miui.systemui.dynamicisland.module.IslandImageTextView2Holder",
+        "miui.systemui.dynamicisland.module.IslandImageTextView3Holder",
+        "miui.systemui.dynamicisland.module.IslandImageTextView4Holder",
+        "miui.systemui.dynamicisland.module.IslandProgressTextViewHolder",
+        "miui.systemui.dynamicisland.module.IslandRightTextViewHolder",
+        "miui.systemui.dynamicisland.module.IslandFixedWidthDigitViewHolder",
+        "miui.systemui.dynamicisland.module.IslandSameWidthDigitViewHolder",
+        "miui.systemui.dynamicisland.module.IslandCombineImageViewHolder",
+        "miui.systemui.dynamicisland.module.IslandIconFixedWidthTextHolder",
+        "miui.systemui.dynamicisland.module.IslandTextOverIconHolder",
+        "miui.systemui.dynamicisland.module.IslandTextViewHolder",
+    )
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val volumeBarCache = LruCache<String, Icon>(48)
@@ -254,11 +272,31 @@ object VolumeIslandHook : BaseHook() {
                         if (content != null) {
                             runCatching { applyDndMarkersToContent(content) }
                             content.post {
-                                if (ConfigManager.getBoolean(PREF_ENABLED, false)) {
-                                    runCatching { applyDndMarkersToContent(content) }
-                                }
+                                runCatching { applyDndMarkersToContent(content) }
                             }
                         }
+                        result
+                    }
+                }
+            }
+        }
+
+        for (className in DND_HOLDER_CLASSES) {
+            runCatching {
+                val holderClass = classLoader.loadClass(className)
+                if (!hookedIslandHolders.add(holderClass)) return@runCatching
+                val methods = holderClass.declaredMethods.filter { method ->
+                    when (method.name) {
+                        "bind", "updatePartial" -> method.parameterCount == 2
+                        "updateWidth" -> method.parameterCount == 1 &&
+                            method.parameterTypes[0] == Int::class.javaPrimitiveType
+                        else -> false
+                    }
+                }
+                methods.forEach { method ->
+                    module.profiledHook("VolumeIslandHook", method).intercept { chain ->
+                        val result = chain.proceed()
+                        chain.thisObject?.let { applyDndContainersToHolder(it) }
                         result
                     }
                 }
@@ -269,13 +307,14 @@ object VolumeIslandHook : BaseHook() {
             val holderClass = classLoader.loadClass(BASE_ISLAND_HOLDER_CLASS)
             if (hookedIslandHolders.add(holderClass)) {
                 holderClass.declaredMethods
-                    .filter { it.name == "setFont" || it.name == "setFixedFont" }
+                    .filter { method ->
+                        (method.name == "setFont" || method.name == "setFixedFont") &&
+                            method.parameterTypes.any { it == TextView::class.java }
+                    }
                     .forEach { method ->
-                        val textIndex = method.parameterTypes.indexOf(TextView::class.java)
-                        if (textIndex < 0) return@forEach
                         module.profiledHook("VolumeIslandHook", method).intercept { chain ->
                             val result = chain.proceed()
-                            (chain.args.getOrNull(textIndex) as? TextView)?.let(::applyDndMarkerIcon)
+                            chain.thisObject?.let { applyDndContainersToHolder(it) }
                             result
                         }
                     }
@@ -283,22 +322,333 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
+    private fun applyDndContainersToHolder(holder: Any) {
+        val root = holderView(holder) ?: return
+        runCatching { applyDndContainers(root) }
+    }
+
+    private fun holderView(holder: Any): View? {
+        var type: Class<*>? = holder.javaClass
+        while (type != null) {
+            val method = runCatching { type.getDeclaredMethod("getView") }.getOrNull()
+            if (method != null) {
+                val view = runCatching {
+                    method.isAccessible = true
+                    method.invoke(holder) as? View
+                }.getOrNull()
+                if (view != null) return view
+            }
+            type = type.superclass
+        }
+        return null
+    }
+
     private fun applyDndMarkersToContent(content: View) {
-        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
         val bigIsland = runCatching {
             content.javaClass.getMethod("getBigIslandView").invoke(content) as? View
         }.getOrNull() ?: return
-        applyDndMarkers(bigIsland)
+        applyDndContainers(bigIsland)
     }
 
-    private fun applyDndMarkers(root: View) {
-        when (root) {
-            is TextView -> applyDndMarkerIcon(root)
-            is ViewGroup -> {
-                for (index in 0 until root.childCount) {
-                    applyDndMarkers(root.getChildAt(index))
-                }
+    private fun applyDndContainers(root: View) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { runCatching { applyDndContainers(root) } }
+            return
+        }
+        cleanupDndContainers(root)
+        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
+        val markers = ArrayList<TextView>()
+        collectMarkerTextViews(root, markers)
+        for (marker in markers) {
+            runCatching { applyDndContainer(marker) }
+        }
+    }
+
+    private fun cleanupDndContainers(root: View) {
+        val clones = ArrayList<View>()
+        collectTaggedViews(root, R.id.volume_island_dnd_clone, clones)
+        for (clone in clones) {
+            val original = clone.getTag(R.id.volume_island_dnd_original) as? View
+            val valid = original != null &&
+                original.parent != null &&
+                findDndMarker(original) != null
+            if (valid) {
+                original?.visibility = View.GONE
+                continue
             }
+            (clone.parent as? ViewGroup)?.removeView(clone)
+            if (original != null && original.parent != null) {
+                original.visibility = View.VISIBLE
+            }
+            clearDndTags(clone)
+        }
+    }
+
+    private fun applyDndContainer(marker: TextView) {
+        val markerValue = marker.text?.toString()?.trim() ?: return
+        if (markerValue != DND_ON_MARKER && markerValue != DND_OFF_MARKER) return
+        val area = findLeftIslandArea(marker) as? ViewGroup ?: return
+        val moduleRoot = directChildContaining(area, marker) as? ViewGroup ?: return
+        val textHost = directChildContaining(moduleRoot, marker) ?: return
+        val iconContainer = findDndIconContainer(moduleRoot, textHost)
+        val existing = findTaggedView(moduleRoot, R.id.volume_island_dnd_clone)
+        if (existing != null) {
+            if (iconContainer != null) {
+                existing.setTag(R.id.volume_island_ringer_container, iconContainer)
+            }
+            textHost.visibility = View.GONE
+            updateDndContainerIcon(existing, markerValue)
+            return
+        }
+        if (iconContainer == null) {
+            applyDndMarkerIcon(marker)
+            return
+        }
+        val clone = cloneViewHierarchy(iconContainer) ?: run {
+            applyDndMarkerIcon(marker)
+            return
+        }
+        val layoutParams = buildDndContainerLayoutParams(iconContainer, textHost)
+        if (layoutParams != null) {
+            clone.layoutParams = layoutParams
+        }
+        clone.visibility = View.VISIBLE
+        clone.setTag(R.id.volume_island_dnd_clone, true)
+        clone.setTag(R.id.volume_island_dnd_original, textHost)
+        clone.setTag(R.id.volume_island_ringer_container, iconContainer)
+        updateDndContainerIcon(clone, markerValue)
+        val index = moduleRoot.indexOfChild(textHost)
+        if (index < 0) {
+            applyDndMarkerIcon(marker)
+            return
+        }
+        moduleRoot.addView(clone, index, layoutParams)
+        textHost.visibility = View.GONE
+        if (layoutParams !is ViewGroup.MarginLayoutParams) {
+            clone.translationX = DND_EXTRA_GAP_DP *
+                moduleRoot.resources.displayMetrics.density
+        }
+        moduleRoot.requestLayout()
+        moduleRoot.invalidate()
+    }
+
+    private fun findDndMarker(root: View): TextView? {
+        val markers = ArrayList<TextView>()
+        collectMarkerTextViews(root, markers)
+        return markers.firstOrNull()
+    }
+
+    private fun directChildContaining(parent: ViewGroup, descendant: View): View? {
+        var current: View? = descendant
+        while (current != null && current.parent !== parent) {
+            current = current.parent as? View
+        }
+        return current
+    }
+
+    private fun findDndIconContainer(moduleRoot: ViewGroup, textHost: View): View? {
+        for (index in 0 until moduleRoot.childCount) {
+            val child = moduleRoot.getChildAt(index)
+            if (child === textHost) continue
+            if (child.getTag(R.id.volume_island_dnd_clone) != null) continue
+            if (findFirstImageView(child) != null) return child
+        }
+        return null
+    }
+
+    private fun findFirstImageView(root: View): ImageView? {
+        val images = ArrayList<ImageView>()
+        collectImageViews(root, images)
+        return images.firstOrNull()
+    }
+
+    private fun updateDndContainerIcon(container: View, marker: String) {
+        val app = appContext ?: return
+        val module = app.moduleContext()
+        val image = findFirstImageView(container) ?: return
+        val drawable = module.getDrawable(
+            if (marker == DND_ON_MARKER) {
+                R.drawable.ic_volume_island_dnd
+            } else {
+                R.drawable.ic_volume_island_dnd_off
+            },
+        ) ?: return
+        image.setImageDrawable(drawable)
+        image.invalidate()
+    }
+
+    private fun buildDndContainerLayoutParams(
+        iconContainer: View,
+        textHost: View,
+    ): ViewGroup.LayoutParams? {
+        val iconParams = iconContainer.layoutParams
+        val hostParams = textHost.layoutParams
+        val result = copyLayoutParams(hostParams)
+            ?: copyLayoutParams(iconParams)
+            ?: return null
+        if (iconParams != null) {
+            result.width = iconParams.width
+            result.height = iconParams.height
+        }
+        if (result is LinearLayout.LayoutParams) {
+            result.weight = 0f
+        }
+        if (result is ViewGroup.MarginLayoutParams) {
+            val extra = (DND_EXTRA_GAP_DP *
+                iconContainer.resources.displayMetrics.density).roundToInt()
+            result.setMarginStart(result.marginStart + extra)
+        }
+        return result
+    }
+
+    private fun collectTaggedViews(root: View, tagKey: Int, out: MutableList<View>) {
+        if (root.getTag(tagKey) != null) out += root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                collectTaggedViews(root.getChildAt(index), tagKey, out)
+            }
+        }
+    }
+
+    private fun findTaggedView(root: View, tagKey: Int): View? {
+        if (root.getTag(tagKey) != null) return root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                val found = findTaggedView(root.getChildAt(index), tagKey)
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
+    private fun clearDndTags(view: View) {
+        view.setTag(R.id.volume_island_dnd_clone, null)
+        view.setTag(R.id.volume_island_dnd_original, null)
+        view.setTag(R.id.volume_island_ringer_container, null)
+    }
+
+    private fun cloneViewHierarchy(source: View): View? {
+        val clone = instantiateLike(source) ?: fallbackCloneView(source) ?: return null
+        copyViewProperties(source, clone)
+        if (source is ImageView && clone is ImageView) {
+            copyImageViewProperties(source, clone)
+        }
+        if (source is TextView && clone is TextView) {
+            copyTextViewProperties(source, clone)
+        }
+        if (source is ViewGroup && clone is ViewGroup) {
+            for (index in 0 until source.childCount) {
+                val child = source.getChildAt(index)
+                val childClone = cloneViewHierarchy(child) ?: continue
+                clone.addView(childClone, copyLayoutParams(child.layoutParams))
+            }
+        }
+        return clone
+    }
+
+    private fun instantiateLike(source: View): View? {
+        val type = source.javaClass
+        val context = source.context
+        val candidates = type.declaredConstructors
+            .filter { constructor ->
+                constructor.parameterTypes.isNotEmpty() &&
+                    constructor.parameterTypes.all { parameter ->
+                        parameter == Context::class.java ||
+                            parameter == AttributeSet::class.java ||
+                            parameter == Int::class.javaPrimitiveType
+                    }
+            }
+            .sortedBy { it.parameterCount }
+        for (constructor in candidates) {
+            val created = runCatching {
+                constructor.isAccessible = true
+                val args = Array<Any?>(constructor.parameterCount) { index ->
+                    when (constructor.parameterTypes[index]) {
+                        Context::class.java -> context
+                        Int::class.javaPrimitiveType -> 0
+                        else -> null
+                    }
+                }
+                constructor.newInstance(*args) as? View
+            }.getOrNull()
+            if (created != null) return created
+        }
+        return null
+    }
+
+    private fun fallbackCloneView(source: View): View? {
+        return when (source) {
+            is ImageView -> ImageView(source.context)
+            is ViewGroup -> FrameLayout(source.context)
+            else -> View(source.context)
+        }
+    }
+
+    private fun copyViewProperties(source: View, target: View) {
+        target.layoutParams = copyLayoutParams(source.layoutParams)
+        target.visibility = source.visibility
+        target.alpha = source.alpha
+        target.background = copyDrawable(source.background)
+        target.setPadding(
+            source.paddingLeft,
+            source.paddingTop,
+            source.paddingRight,
+            source.paddingBottom,
+        )
+        target.minimumWidth = source.minimumWidth
+        target.minimumHeight = source.minimumHeight
+        target.elevation = source.elevation
+        target.clipToOutline = source.clipToOutline
+        target.isEnabled = source.isEnabled
+        if (source is ViewGroup && target is ViewGroup) {
+            target.clipChildren = source.clipChildren
+            target.clipToPadding = source.clipToPadding
+            target.foreground = copyDrawable(source.foreground)
+        }
+    }
+
+    private fun copyImageViewProperties(source: ImageView, target: ImageView) {
+        target.scaleType = source.scaleType
+        target.setImageDrawable(copyDrawable(source.drawable))
+        target.imageAlpha = source.imageAlpha
+        target.imageTintList = source.imageTintList
+        target.imageTintMode = source.imageTintMode
+        target.adjustViewBounds = source.adjustViewBounds
+        target.cropToPadding = source.cropToPadding
+        target.colorFilter = source.colorFilter
+        target.maxWidth = source.maxWidth
+        target.maxHeight = source.maxHeight
+    }
+
+    private fun copyTextViewProperties(source: TextView, target: TextView) {
+        target.text = source.text
+        target.setTextSize(TypedValue.COMPLEX_UNIT_PX, source.textSize)
+        target.setTextColor(source.textColors)
+        target.typeface = source.typeface
+        target.gravity = source.gravity
+        target.includeFontPadding = source.includeFontPadding
+        target.maxLines = source.maxLines
+        target.ellipsize = source.ellipsize
+        target.letterSpacing = source.letterSpacing
+        target.textScaleX = source.textScaleX
+    }
+
+    private fun copyDrawable(drawable: Drawable?): Drawable? {
+        if (drawable == null) return null
+        return runCatching {
+            drawable.constantState?.newDrawable()?.mutate() ?: drawable
+        }.getOrNull()
+    }
+
+    private fun copyLayoutParams(
+        layoutParams: ViewGroup.LayoutParams?,
+    ): ViewGroup.LayoutParams? {
+        if (layoutParams == null) return null
+        return when (layoutParams) {
+            is FrameLayout.LayoutParams -> FrameLayout.LayoutParams(layoutParams)
+            is LinearLayout.LayoutParams -> LinearLayout.LayoutParams(layoutParams)
+            is ViewGroup.MarginLayoutParams -> ViewGroup.MarginLayoutParams(layoutParams)
+            else -> ViewGroup.LayoutParams(layoutParams.width, layoutParams.height)
         }
     }
 
@@ -397,10 +747,26 @@ object VolumeIslandHook : BaseHook() {
     private data class IslandTapTarget(val kind: Int, val view: View)
 
     private fun findIslandTapTarget(window: View, rawX: Float, rawY: Float): IslandTapTarget? {
-        val markers = ArrayList<TextView>()
-        collectMarkerTextViews(window, markers)
+        val clones = ArrayList<View>()
+        collectTaggedViews(window, R.id.volume_island_dnd_clone, clones)
         val x = rawX.toInt()
         val y = rawY.toInt()
+        for (clone in clones) {
+            if (!clone.isShown) continue
+            val original = clone.getTag(R.id.volume_island_dnd_original) as? View ?: continue
+            if (original.parent == null || findDndMarker(original) == null) continue
+            val cloneRect = Rect()
+            if (clone.getGlobalVisibleRect(cloneRect) && cloneRect.contains(x, y)) {
+                return IslandTapTarget(ISLAND_TOUCH_DND, clone)
+            }
+            val ringer = clone.getTag(R.id.volume_island_ringer_container) as? View
+                ?: continue
+            if (ringer.isShown && isPointInside(ringer, rawX, rawY)) {
+                return IslandTapTarget(ISLAND_TOUCH_RINGER, ringer)
+            }
+        }
+        val markers = ArrayList<TextView>()
+        collectMarkerTextViews(window, markers)
         for (marker in markers) {
             if (!marker.isShown) continue
             val bigIsland = findBigIslandAncestor(marker) ?: continue
