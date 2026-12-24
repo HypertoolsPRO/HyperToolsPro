@@ -98,6 +98,7 @@ object VolumeIslandHook : BaseHook() {
     private const val EXTRA_PANEL_SET = "panel_set"
     private const val EXTRA_PANEL_TIMER_DND = "panel_timer_dnd"
     private const val EXTRA_PANEL_TIMER_MINUTES = "panel_timer_minutes"
+    private const val PANEL_NATIVE_REQUEST_CODE = 0x56640
     private const val STOCK_VOLUME_PANEL_CLASS = "com.android.systemui.miui.volume.VolumePanelViewController"
     private const val VOLUME_ISLAND_MARKER = "\u200B"
     private const val VOLUME_DND_GAP_DP = 8f
@@ -113,6 +114,9 @@ object VolumeIslandHook : BaseHook() {
         "miui.systemui.dynamicisland.window.content.DynamicIslandBaseContentView"
     private const val DYNAMIC_ISLAND_BACKGROUND_CLASS =
         "miui.systemui.dynamicisland.DynamicIslandBackgroundView"
+    private const val LIGHT_BG_VIEW_CLASS = "com.mi.widget.view.LightBgView"
+    private const val DYNAMIC_ISLAND_EXPANDED_CLASS =
+        "miui.systemui.dynamicisland.view.DynamicIslandExpandedView"
     private const val DEVICE_NOTIFICATION_LISTENER_CLASS =
         "com.android.systemui.devicenotification.listener.DeviceNotificationListenerImpl"
     private const val ISLAND_TOUCH_RINGER = 1
@@ -190,6 +194,8 @@ object VolumeIslandHook : BaseHook() {
         Collections.synchronizedMap(WeakHashMap())
     private var focusBackgroundSuppression: FocusBackgroundSuppression? = null
     private var focusBackgroundCheckScheduled = false
+    private var focusEffectSuppression: FocusEffectSuppression? = null
+    private var focusEffectCheckScheduled = false
     private var stockPanelController: WeakReference<Any>? = null
     private var forceStockPanelVisibleUntil = 0L
     private var nativePanelSession = false
@@ -209,6 +215,24 @@ object VolumeIslandHook : BaseHook() {
         var panelRoot: WeakReference<View>,
         var originalDrawable: Drawable?,
         val transparentDrawable: Drawable,
+        var hiddenSince: Long = 0L,
+    )
+
+    private data class HiddenEffectChild(
+        val view: WeakReference<View>,
+        val originalVisibility: Int,
+    )
+
+    private data class HiddenBackground(
+        val view: WeakReference<View>,
+        val original: Drawable?,
+    )
+
+    private data class FocusEffectSuppression(
+        val lightBackground: WeakReference<View>,
+        var panelRoot: WeakReference<View>,
+        val hiddenChildren: MutableList<HiddenEffectChild>,
+        val hiddenBackgrounds: MutableList<HiddenBackground>,
         var hiddenSince: Long = 0L,
     )
 
@@ -488,6 +512,156 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
+    private fun suppressFocusCardEffects(panelRoot: View) {
+        if (!islandPanelMode()) {
+            restoreFocusCardEffects()
+            return
+        }
+        val lightBackground = findLightBackground(panelRoot)
+        if (lightBackground == null) {
+            restoreFocusCardEffects()
+            return
+        }
+        val existing = focusEffectSuppression
+        if (existing == null || existing.lightBackground.get() !== lightBackground) {
+            restoreFocusCardEffects()
+            focusEffectSuppression = FocusEffectSuppression(
+                lightBackground = WeakReference(lightBackground),
+                panelRoot = WeakReference(panelRoot),
+                hiddenChildren = ArrayList(),
+                hiddenBackgrounds = ArrayList(),
+            )
+        } else {
+            existing.panelRoot = WeakReference(panelRoot)
+            existing.hiddenSince = 0L
+        }
+        val suppression = focusEffectSuppression ?: return
+        hideLightBackgroundEffects(lightBackground, suppression)
+        hideExpandedBackgrounds(panelRoot, suppression)
+        if (!focusEffectCheckScheduled) {
+            focusEffectCheckScheduled = true
+            mainHandler.postDelayed(focusEffectCheck, 400L)
+        }
+    }
+
+    private fun findLightBackground(root: View): View? {
+        var current: View? = root
+        while (current != null) {
+            if (current.javaClass.name == LIGHT_BG_VIEW_CLASS) return current
+            current = current.parent as? View
+        }
+        return null
+    }
+
+    private fun hideLightBackgroundEffects(
+        lightBackground: View,
+        suppression: FocusEffectSuppression,
+    ) {
+        if (lightBackground !is ViewGroup) return
+        val count = min(2, lightBackground.childCount)
+        for (index in 0 until count) {
+            val child = lightBackground.getChildAt(index) ?: continue
+            if (child !is TextView) continue
+            if (child.visibility == View.VISIBLE) {
+                if (suppression.hiddenChildren.none { it.view.get() === child }) {
+                    suppression.hiddenChildren += HiddenEffectChild(
+                        WeakReference(child),
+                        child.visibility,
+                    )
+                }
+                child.visibility = View.INVISIBLE
+            }
+        }
+    }
+
+    private val focusEffectCheck = object : Runnable {
+        override fun run() {
+            val suppression = focusEffectSuppression
+            if (suppression == null) {
+                focusEffectCheckScheduled = false
+                return
+            }
+            val lightBackground = suppression.lightBackground.get()
+            if (lightBackground == null) {
+                restoreFocusCardEffects()
+                return
+            }
+            val panelRoot = suppression.panelRoot.get()
+            val visible = panelRoot != null && panelRoot.isShown &&
+                panelRoot.isAttachedToWindow
+            if (!islandPanelMode() || !visible) {
+                if (suppression.hiddenSince == 0L) {
+                    suppression.hiddenSince = SystemClock.uptimeMillis()
+                }
+                if (!islandPanelMode() ||
+                    SystemClock.uptimeMillis() - suppression.hiddenSince >=
+                    FOCUS_BACKGROUND_HIDDEN_GRACE_MS
+                ) {
+                    restoreFocusCardEffects()
+                    return
+                }
+            } else {
+                suppression.hiddenSince = 0L
+                hideLightBackgroundEffects(lightBackground, suppression)
+                panelRoot?.let { hideExpandedBackgrounds(it, suppression) }
+            }
+            mainHandler.postDelayed(this, 400L)
+        }
+    }
+
+    private fun hideExpandedBackgrounds(
+        panelRoot: View,
+        suppression: FocusEffectSuppression,
+    ) {
+        // The focus card can have several nested wrappers between the custom
+        // RemoteViews and the island background. Clear their backgrounds while the
+        // volume panel is the only visible layer; the panel card itself is below
+        // panelRoot and stays untouched.
+        var current = panelRoot.parent as? View
+        while (current != null) {
+            val background = current.background
+            if (background != null) {
+                if (suppression.hiddenBackgrounds.none { it.view.get() === current }) {
+                    suppression.hiddenBackgrounds += HiddenBackground(
+                        WeakReference(current),
+                        background,
+                    )
+                }
+                current.background = null
+            }
+            if (current.javaClass.name == DYNAMIC_ISLAND_BACKGROUND_CLASS) break
+            current = current.parent as? View
+        }
+    }
+
+    private fun findAncestorByClass(root: View, className: String): View? {
+        var current: View? = root
+        while (current != null) {
+            if (current.javaClass.name == className) return current
+            current = current.parent as? View
+        }
+        return null
+    }
+
+    private fun restoreFocusCardEffects() {
+        focusEffectCheckScheduled = false
+        mainHandler.removeCallbacks(focusEffectCheck)
+        val suppression = focusEffectSuppression ?: return
+        focusEffectSuppression = null
+        for (childState in suppression.hiddenChildren) {
+            val child = childState.view.get() ?: continue
+            if (child.visibility == View.INVISIBLE) {
+                child.visibility = childState.originalVisibility
+            }
+        }
+        for (backgroundState in suppression.hiddenBackgrounds) {
+            val view = backgroundState.view.get() ?: continue
+            if (view.background == null) {
+                view.background = backgroundState.original
+            }
+        }
+    }
+
     private fun restoreFocusBackground() {
         focusBackgroundCheckScheduled = false
         mainHandler.removeCallbacks(focusBackgroundCheck)
@@ -559,8 +733,10 @@ object VolumeIslandHook : BaseHook() {
                 val panelRoot = runCatching { findVolumePanelRoot(owner, data) }.getOrNull()
                 if (panelRoot != null) {
                     runCatching { suppressFocusBackground(panelRoot) }
+                    runCatching { suppressFocusCardEffects(panelRoot) }
                 } else if (!islandPanelMode()) {
                     runCatching { restoreFocusBackground() }
+                    runCatching { restoreFocusCardEffects() }
                 }
                 val panelHeight = panelRoot?.let {
                     runCatching { expandedPanelHeight(it) }.getOrNull()
@@ -1627,6 +1803,27 @@ object VolumeIslandHook : BaseHook() {
             if (area != null && area.isShown && isPointInside(area, rawX, rawY)) {
                 return IslandTapTarget(ISLAND_TOUCH_PANEL, area)
             }
+            findCurrentBigIsland(window)?.let { bigIsland ->
+                if (bigIsland.isShown && isPointInside(bigIsland, rawX, rawY)) {
+                    return IslandTapTarget(ISLAND_TOUCH_PANEL, bigIsland)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun findCurrentBigIsland(window: View): View? {
+        val candidates = listOf(
+            "getCurrentBigIslandState" to "getBigIslandView",
+            "getCurrentTempShowBigIslandState" to "getBigIslandView",
+            "getCurrentSmallIslandState" to "getSmallIslandView",
+        )
+        for ((stateGetter, viewGetter) in candidates) {
+            val state = runCatching {
+                window.javaClass.getMethod(stateGetter).invoke(window)
+            }.getOrNull() ?: continue
+            val island = reflectedView(state, viewGetter) ?: continue
+            if (island.isShown) return island
         }
         return null
     }
@@ -2146,6 +2343,7 @@ object VolumeIslandHook : BaseHook() {
                     }
                 }
                 restoreFocusBackground()
+                restoreFocusCardEffects()
                 cancelIsland()
                 return@post
             }
@@ -2201,8 +2399,13 @@ object VolumeIslandHook : BaseHook() {
             if (intent.action != ACTION_PANEL) return
             if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
             val app = context.applicationContext ?: context
+            val panelKind = intent.getStringExtra(EXTRA_PANEL_KIND)
+            if (panelKind == "native") {
+                if (nativeVolumeWindowEnabled()) showNativeVolumePanel()
+                return
+            }
             val audioManager = app.getSystemService(AudioManager::class.java) ?: return
-            when (intent.getStringExtra(EXTRA_PANEL_KIND)) {
+            when (panelKind) {
                 "set" -> {
                     val stream = intent.getIntExtra(EXTRA_PANEL_STREAM, AudioManager.STREAM_MUSIC)
                     val percent = intent.getIntExtra(EXTRA_PANEL_SET, -1)
@@ -2425,6 +2628,7 @@ object VolumeIslandHook : BaseHook() {
         val panel = ConfigManager.getBoolean(PREF_PANEL, false)
         val panelHostMode = panelHost()
         val useModulePanel = panel && panelHostMode != PANEL_HOST_SYSTEM
+        val useSystemPanelWindow = panel && panelHostMode == PANEL_HOST_SYSTEM
         val ringerOptions = ConfigManager.getBoolean(PREF_RINGER_OPTIONS, true)
         if (hideStock && stockLandscape &&
             app.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -2552,6 +2756,11 @@ object VolumeIslandHook : BaseHook() {
                     updatable = true,
                     sourcePackage = "com.android.systemui",
                     sourceChannelId = "volume_island",
+                    contentIntent = if (useSystemPanelWindow) {
+                        panelIntent(app, PANEL_NATIVE_REQUEST_CODE, "native")
+                    } else {
+                        null
+                    },
                     focusTitle = stateLabel,
                     focusContent = if (showPercent) percentText else "",
                     notificationOnlyAlertOnce = true,

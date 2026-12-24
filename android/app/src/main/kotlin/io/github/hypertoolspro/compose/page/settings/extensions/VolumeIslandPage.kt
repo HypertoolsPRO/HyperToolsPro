@@ -198,6 +198,7 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
                                 }
                                 panelHost.value = value
                                 prefs.putString(KEY_VOLUME_ISLAND_PANEL_HOST, value)
+                                show(restartRequired)
                             },
                         )
                         if (panelHost.value != VOLUME_PANEL_HOST_SYSTEM) {
