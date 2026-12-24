@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/volume_panel_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/volume_panel_bg"
+    android:orientation="vertical"
+    android:paddingStart="14dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="12dp">
+
+    <TextView
+        android:id="@+id/volume_panel_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="音量调节"
+        android:textColor="#E6FFFFFF"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:id="@+id/volume_panel_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/volume_panel_tab_media"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="媒体"
+            android:textColor="#E6FFFFFF"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/volume_panel_tab_ring"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="铃声"
+            android:textColor="#A6FFFFFF"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/volume_panel_tab_notification"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_weight="1"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="通知"
+            android:textColor="#A6FFFFFF"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/volume_panel_pager"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/volume_panel_page_prev"
+            android:layout_width="44dp"
+            android:layout_height="34dp"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="‹"
+            android:textColor="#E6FFFFFF"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/volume_panel_page_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="媒体"
+            android:textColor="#E6FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/volume_panel_page_next"
+            android:layout_width="44dp"
+            android:layout_height="34dp"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="›"
+            android:textColor="#E6FFFFFF"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/volume_panel_stream_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="媒体"
+            android:textColor="#A6FFFFFF"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/volume_panel_percent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="50%"
+            android:textColor="#E6FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp">
+
+        <ImageView
+            android:id="@+id/volume_panel_bar_horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:adjustViewBounds="true"
+            android:scaleType="fitCenter" />
+
+        <ImageView
+            android:id="@+id/volume_panel_bar_vertical"
+            android:layout_width="match_parent"
+            android:layout_height="96dp"
+            android:adjustViewBounds="true"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/volume_panel_minus"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="−"
+            android:textColor="#E6FFFFFF"
+            android:textSize="24sp" />
+
+        <TextView
+            android:id="@+id/volume_panel_plus"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="#E6FFFFFF"
+            android:textSize="24sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/volume_panel_ringer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/volume_panel_ring"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="响铃"
+            android:textColor="#E6FFFFFF"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/volume_panel_silent"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="静音"
+            android:textColor="#E6FFFFFF"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/volume_panel_dnd"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:background="@drawable/volume_panel_button_bg"
+            android:gravity="center"
+            android:text="勿扰"
+            android:textColor="#E6FFFFFF"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

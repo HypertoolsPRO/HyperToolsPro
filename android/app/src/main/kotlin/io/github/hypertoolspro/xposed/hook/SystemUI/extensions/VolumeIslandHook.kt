@@ -1,10 +1,13 @@
 package io.github.hypertoolspro.xposed.hook.SystemUI.extensions
 
+import android.app.Dialog
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -12,6 +15,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.Icon
 import android.media.AudioManager
+import android.view.View
+import android.view.Window
+import android.widget.RemoteViews
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +34,8 @@ import io.github.hypertoolspro.xposed.logError
 import io.github.hypertoolspro.xposed.utils.moduleContext
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
+import java.lang.ref.WeakReference
+import java.lang.reflect.Field
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -44,6 +52,16 @@ object VolumeIslandHook : BaseHook() {
     private const val MODULE_PACKAGE = "io.github.hypertoolspro"
     private const val PREF_ENABLED = "pref_volume_island"
     private const val PREF_PRIORITY = "pref_island_priority_volume"
+    private const val PREF_NUMBER_STYLE = "pref_volume_island_number"
+    private const val PREF_SMALL_OUTLINE = "pref_volume_island_small_outline"
+    private const val PREF_HIDE_STOCK = "pref_volume_island_hide_stock"
+    private const val PREF_STOCK_LANDSCAPE = "pref_volume_island_stock_landscape"
+    private const val PREF_PANEL = "pref_volume_island_panel"
+    private const val PREF_PANEL_STYLE = "pref_volume_island_panel_style"
+    private const val PREF_PANEL_LAYOUT = "pref_volume_island_panel_layout"
+    private const val PREF_BAR_STYLE = "pref_volume_island_bar_style"
+    private const val PREF_BAR_PERCENT = "pref_volume_island_bar_percent"
+    private const val PREF_RINGER_OPTIONS = "pref_volume_island_ringer_options"
     private const val NOTIF_ID = 0x564F4C55
     private const val ISLAND_TIMEOUT_SECONDS = 3
     private const val RECENT_REFRESH_MS = 6_000L
@@ -51,9 +69,17 @@ object VolumeIslandHook : BaseHook() {
     private const val ACTION_RINGER_MODE_CHANGED = "android.media.RINGER_MODE_CHANGED"
     private const val ACTION_INTERRUPTION_FILTER_CHANGED = "android.app.action.INTERRUPTION_FILTER_CHANGED"
     private const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
+    private const val ACTION_CONFIGURATION_CHANGED = "android.intent.action.CONFIGURATION_CHANGED"
+    private const val ACTION_PANEL = "io.github.hypertoolspro.action.VOLUME_ISLAND_PANEL"
+    private const val EXTRA_PANEL_KIND = "panel_kind"
+    private const val EXTRA_PANEL_STREAM = "panel_stream"
+    private const val EXTRA_PANEL_DELTA = "panel_delta"
+    private const val EXTRA_PANEL_PAGE = "panel_page"
+    private const val EXTRA_PANEL_RINGER = "panel_ringer"
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val volumeBarCache = LruCache<Int, Icon>(24)
+    private val volumeBarCache = LruCache<String, Icon>(48)
+    private val percentBadgeCache = LruCache<Int, Icon>(24)
 
     @Volatile private var moduleRef: XposedModule? = null
     @Volatile private var appContext: Context? = null
@@ -62,6 +88,14 @@ object VolumeIslandHook : BaseHook() {
     private var lastStreamType = -1
     private var lastPercent = -1
     private var lastShownAt = 0L
+    private var selectedPanelPage = 0
+
+    @Volatile private var stockNeedShowDialogField: Field? = null
+    @Volatile private var stockControllerField: Field? = null
+    @Volatile private var stockDialogField: Field? = null
+    private var hiddenStockWindow: WeakReference<Window>? = null
+    private var hiddenStockAlpha = 1f
+    private var hiddenStockFlags = 0
 
     override fun getTag() = TAG
 
@@ -72,7 +106,12 @@ object VolumeIslandHook : BaseHook() {
             initialized = true
         }
         moduleRef = module
-        listOf(PREF_ENABLED, PREF_PRIORITY).forEach { key ->
+        listOf(
+            PREF_ENABLED,
+            PREF_PRIORITY,
+            PREF_HIDE_STOCK,
+            PREF_STOCK_LANDSCAPE,
+        ).forEach { key ->
             ConfigManager.addChangeListener(key) { onConfigChanged() }
         }
         runCatching {
@@ -86,6 +125,7 @@ object VolumeIslandHook : BaseHook() {
                 result
             }
             hookVolumeController(module, param.defaultClassLoader)
+            hookStockVolumeWindow(module, param.defaultClassLoader)
             log(module) { "hooked Application.onCreate" }
         }.onFailure {
             initialized = false
@@ -121,6 +161,100 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
+    private fun hookStockVolumeWindow(module: XposedModule, classLoader: ClassLoader) {
+        runCatching {
+            val controller = classLoader.loadClass(
+                "com.android.systemui.miui.volume.VolumePanelViewController",
+            )
+            val needShow = controller.getDeclaredField("mNeedShowDialog").apply { isAccessible = true }
+            val dialogController = controller.getDeclaredField("mVolumePanelDialogController")
+                .apply { isAccessible = true }
+            val dialog = dialogController.type.getDeclaredField("mVolumePanelDialog")
+                .apply { isAccessible = true }
+            stockNeedShowDialogField = needShow
+            stockControllerField = dialogController
+            stockDialogField = dialog
+            val methods = buildList {
+                runCatching { controller.getMethod("showH", Int::class.java) }
+                    .getOrNull()?.let(::add)
+                runCatching {
+                    controller.getDeclaredMethod("showVolumePanelH", Int::class.java)
+                        .apply { isAccessible = true }
+                }.getOrNull()?.let(::add)
+            }.distinct()
+            methods.forEach { method ->
+                module.profiledHook("VolumeIslandHook", method).intercept { chain ->
+                    val result = chain.proceed()
+                    applyStockWindowVisibility(chain.thisObject)
+                    result
+                }
+            }
+            log(module) { "hooked VolumePanelViewController window visibility" }
+        }.onFailure {
+            logError(module, "stock volume window hook unavailable: ${it.message}")
+        }
+    }
+
+    private fun applyStockWindowVisibility(host: Any?) {
+        val window = stockWindowOf(host) ?: return
+        val app = appContext ?: return
+        if (shouldHideStock(app)) hideStockWindow(window) else restoreHiddenStockWindow(window)
+    }
+
+    private fun stockWindowOf(host: Any?): Window? = runCatching {
+        if (host == null) return@runCatching null
+        if (stockNeedShowDialogField?.getBoolean(host) != true) return@runCatching null
+        val dialogController = stockControllerField?.get(host) ?: return@runCatching null
+        val dialog = stockDialogField?.get(dialogController) as? Dialog ?: return@runCatching null
+        dialog.window
+    }.getOrNull()
+
+    private fun shouldHideStock(app: Context): Boolean {
+        if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return false
+        if (!ConfigManager.getBoolean(PREF_HIDE_STOCK, false)) return false
+        val landscape = app.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        return !(ConfigManager.getBoolean(PREF_STOCK_LANDSCAPE, false) && landscape)
+    }
+
+    private fun hideStockWindow(window: Window) {
+        val current = hiddenStockWindow?.get()
+        if (current !== window) {
+            restoreHiddenStockWindow()
+            val attributes = window.attributes
+            hiddenStockAlpha = attributes.alpha
+            hiddenStockFlags = attributes.flags
+            hiddenStockWindow = WeakReference(window)
+        }
+        val attributes = window.attributes
+        val flags = (attributes.flags and -19) or 16
+        if (attributes.alpha != 0f || attributes.flags != flags) {
+            attributes.alpha = 0f
+            attributes.flags = flags
+            window.setAttributes(attributes)
+        }
+    }
+
+    private fun restoreHiddenStockWindow(window: Window? = hiddenStockWindow?.get()) {
+        if (window == null || hiddenStockWindow?.get() !== window) {
+            hiddenStockWindow = null
+            return
+        }
+        val attributes = window.attributes
+        val flags = (attributes.flags and -19) or (hiddenStockFlags and 18)
+        if (attributes.alpha != hiddenStockAlpha || attributes.flags != flags) {
+            attributes.alpha = hiddenStockAlpha
+            attributes.flags = flags
+            window.setAttributes(attributes)
+        }
+        hiddenStockWindow = null
+    }
+
+    private fun updateStockWindowVisibility() {
+        val app = appContext ?: return
+        val window = hiddenStockWindow?.get() ?: return
+        if (shouldHideStock(app)) hideStockWindow(window) else restoreHiddenStockWindow(window)
+    }
+
     private fun initialize(context: Context, module: XposedModule) {
         synchronized(this) {
             if (registered) return
@@ -132,12 +266,20 @@ object VolumeIslandHook : BaseHook() {
                 addAction(ACTION_VOLUME_CHANGED)
                 addAction(ACTION_RINGER_MODE_CHANGED)
                 addAction(ACTION_INTERRUPTION_FILTER_CHANGED)
+                addAction(ACTION_CONFIGURATION_CHANGED)
             }
             if (Build.VERSION.SDK_INT >= 33) {
                 app.registerReceiver(volumeReceiver, filter, Context.RECEIVER_EXPORTED)
+                app.registerReceiver(
+                    panelReceiver,
+                    IntentFilter(ACTION_PANEL),
+                    Context.RECEIVER_NOT_EXPORTED,
+                )
             } else {
                 @Suppress("DEPRECATION")
                 app.registerReceiver(volumeReceiver, filter)
+                @Suppress("DEPRECATION")
+                app.registerReceiver(panelReceiver, IntentFilter(ACTION_PANEL))
             }
             registered = true
             log(module) { "volume receiver registered, enabled=${ConfigManager.getBoolean(PREF_ENABLED, false)}" }
@@ -147,6 +289,7 @@ object VolumeIslandHook : BaseHook() {
     override fun onConfigChanged() {
         mainHandler.post {
             if (!ConfigManager.getBoolean(PREF_ENABLED, false)) cancelIsland()
+            updateStockWindowVisibility()
         }
     }
 
@@ -167,8 +310,98 @@ object VolumeIslandHook : BaseHook() {
                         postVolume(context, stream, forceRefresh = true)
                     }
                 }
+                ACTION_CONFIGURATION_CHANGED -> mainHandler.post { updateStockWindowVisibility() }
             }
         }
+    }
+
+    private val panelReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != ACTION_PANEL) return
+            if (!ConfigManager.getBoolean(PREF_ENABLED, false)) return
+            val app = context.applicationContext ?: context
+            val audioManager = app.getSystemService(AudioManager::class.java) ?: return
+            when (intent.getStringExtra(EXTRA_PANEL_KIND)) {
+                "adjust" -> {
+                    val stream = intent.getIntExtra(EXTRA_PANEL_STREAM, AudioManager.STREAM_MUSIC)
+                    val delta = intent.getIntExtra(EXTRA_PANEL_DELTA, 0)
+                    if (delta != 0) {
+                        runCatching {
+                            audioManager.adjustStreamVolume(
+                                stream,
+                                if (delta > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                                0,
+                            )
+                        }
+                        postVolume(app, stream, forceRefresh = true)
+                    }
+                }
+                "page" -> {
+                    val page = intent.getIntExtra(EXTRA_PANEL_PAGE, 0).coerceIn(0, 2)
+                    selectedPanelPage = page
+                    postVolume(app, streamForPage(page), forceRefresh = true)
+                }
+                "ringer" -> {
+                    when (intent.getIntExtra(EXTRA_PANEL_RINGER, 0)) {
+                        0 -> {
+                            runCatching { audioManager.setRingerMode(AudioManager.RINGER_MODE_NORMAL) }
+                            runCatching {
+                                app.getSystemService(NotificationManager::class.java)
+                                    ?.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                            }
+                        }
+                        1 -> {
+                            runCatching { audioManager.setRingerMode(AudioManager.RINGER_MODE_SILENT) }
+                            runCatching {
+                                app.getSystemService(NotificationManager::class.java)
+                                    ?.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                            }
+                        }
+                        2 -> runCatching {
+                            app.getSystemService(NotificationManager::class.java)
+                                ?.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                        }
+                    }
+                    postVolume(app, streamForPage(selectedPanelPage), forceRefresh = true)
+                }
+            }
+        }
+    }
+
+    private fun pageForStream(stream: Int): Int = when (stream) {
+        AudioManager.STREAM_RING -> 1
+        AudioManager.STREAM_NOTIFICATION -> 2
+        else -> 0
+    }
+
+    private fun streamForPage(page: Int): Int = when (page) {
+        1 -> AudioManager.STREAM_RING
+        2 -> AudioManager.STREAM_NOTIFICATION
+        else -> AudioManager.STREAM_MUSIC
+    }
+
+    private fun panelIntent(
+        context: Context,
+        code: Int,
+        kind: String,
+        stream: Int = AudioManager.STREAM_MUSIC,
+        delta: Int = 0,
+        page: Int = 0,
+        ringer: Int = 0,
+    ): PendingIntent {
+        val intent = Intent(ACTION_PANEL)
+            .setPackage(context.packageName)
+            .putExtra(EXTRA_PANEL_KIND, kind)
+            .putExtra(EXTRA_PANEL_STREAM, stream)
+            .putExtra(EXTRA_PANEL_DELTA, delta)
+            .putExtra(EXTRA_PANEL_PAGE, page)
+            .putExtra(EXTRA_PANEL_RINGER, ringer)
+        return PendingIntent.getBroadcast(
+            context,
+            code,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun postVolume(context: Context, requestedStream: Int, forceRefresh: Boolean = false) {
@@ -181,6 +414,23 @@ object VolumeIslandHook : BaseHook() {
         val volume = audioManager.getStreamVolume(stream).coerceIn(minVolume, maxVolume)
         val fraction = (volume - minVolume).toFloat() / (maxVolume - minVolume)
         val percent = (fraction * 100f).roundToInt().coerceIn(0, 100)
+        val numberStyle = ConfigManager.getBoolean(PREF_NUMBER_STYLE, false)
+        val smallOutline = ConfigManager.getBoolean(PREF_SMALL_OUTLINE, false)
+        val hideStock = ConfigManager.getBoolean(PREF_HIDE_STOCK, false)
+        val stockLandscape = ConfigManager.getBoolean(PREF_STOCK_LANDSCAPE, false)
+        val panel = ConfigManager.getBoolean(PREF_PANEL, false)
+        val panelStyle = ConfigManager.getString(PREF_PANEL_STYLE, "module")
+        val panelLayout = ConfigManager.getString(PREF_PANEL_LAYOUT, "pager")
+        val barStyle = ConfigManager.getString(PREF_BAR_STYLE, "vertical")
+        val barPercent = ConfigManager.getBoolean(PREF_BAR_PERCENT, false)
+        val ringerOptions = ConfigManager.getBoolean(PREF_RINGER_OPTIONS, true)
+        selectedPanelPage = pageForStream(stream)
+        if (hideStock && stockLandscape &&
+            app.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        ) {
+            // HyperIsland falls back to the stock volume UI in landscape.
+            return
+        }
         val now = SystemClock.uptimeMillis()
         if (!forceRefresh && stream == lastStreamType && percent == lastPercent &&
             now - lastShownAt < 150L
@@ -191,10 +441,14 @@ object VolumeIslandHook : BaseHook() {
         val dnd = filter != 0 && filter != NotificationManager.INTERRUPTION_FILTER_ALL
         val ringing = audioManager.ringerMode == AudioManager.RINGER_MODE_NORMAL
         val moduleContext = app.moduleContext()
+        val ringingLabel = moduleContext.getString(R.string.volume_island_ringing)
+        val silentLabel = moduleContext.getString(R.string.volume_island_silent)
+        val dndLabel = moduleContext.getString(R.string.volume_island_dnd)
         val stateLabel = when {
-            dnd -> moduleContext.getString(R.string.volume_island_dnd)
-            ringing -> moduleContext.getString(R.string.volume_island_ringing)
-            else -> moduleContext.getString(R.string.volume_island_silent)
+            !ringerOptions -> moduleContext.getString(R.string.volume_island_volume_label)
+            dnd -> dndLabel
+            ringing -> ringingLabel
+            else -> silentLabel
         }
         val percentText = moduleContext.getString(R.string.volume_island_percent, percent)
         val ringerIcon = Icon.createWithResource(
@@ -205,7 +459,9 @@ object VolumeIslandHook : BaseHook() {
                 else -> R.drawable.ic_volume_island_silent
             },
         )
-        val barIcon = volumeBarIcon(percent)
+        val barIcon = volumeBarIcon(percent, barStyle == "vertical")
+        val mainIcon = if (smallOutline) percentBadgeIcon(percent) else ringerIcon
+        val showPercent = numberStyle || (barStyle == "vertical" && barPercent)
         val priorityValue = ConfigManager.getString(PREF_PRIORITY, "system")
         val priority = when (priorityValue) {
             "low" -> 0
@@ -215,18 +471,35 @@ object VolumeIslandHook : BaseHook() {
             else -> 1
         }
         val bypassScene = priorityValue == "max"
+        val panelViews = if (panel) {
+            runCatching {
+                buildVolumePanel(
+                    app = app,
+                    moduleContext = moduleContext,
+                    page = selectedPanelPage,
+                    barStyle = barStyle,
+                    barPercent = barPercent,
+                    ringerOptions = ringerOptions,
+                    panelLayout = panelLayout,
+                    panelStyle = panelStyle,
+                    audioManager = audioManager,
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
 
         try {
             val posted = IslandDispatcher.post(
                 app,
                 IslandRequest(
                     title = stateLabel,
-                    content = percentText,
-                    icon = ringerIcon,
+                    content = if (showPercent) percentText else "",
+                    icon = mainIcon,
                     focusIcon = ringerIcon,
-                    bigIslandLeftImage = barIcon,
+                    bigIslandLeftImage = if (numberStyle) null else barIcon,
                     notifId = NOTIF_ID,
-                    timeoutSecs = ISLAND_TIMEOUT_SECONDS,
+                    timeoutSecs = if (panel) 5 else ISLAND_TIMEOUT_SECONDS,
                     islandPriority = priority,
                     firstFloat = false,
                     enableFloat = false,
@@ -238,9 +511,12 @@ object VolumeIslandHook : BaseHook() {
                     sourcePackage = "com.android.systemui",
                     sourceChannelId = "volume_island",
                     focusTitle = stateLabel,
-                    focusContent = percentText,
+                    focusContent = if (showPercent) percentText else "",
                     notificationSilent = true,
                     bypassSceneBehavior = bypassScene,
+                    focusRemoteViews = panelViews,
+                    focusNightRemoteViews = panelViews,
+                    focusIslandExpandRemoteViews = panelViews,
                 ),
             )
             if (posted) {
@@ -256,22 +532,174 @@ object VolumeIslandHook : BaseHook() {
         }
     }
 
-    private fun volumeBarIcon(percent: Int): Icon {
-        val key = percent.coerceIn(0, 100)
+    private fun volumeBarIcon(percent: Int, vertical: Boolean): Icon {
+        val value = percent.coerceIn(0, 100)
+        val key = "$value:$vertical"
         return volumeBarCache.get(key) ?: run {
-            val bitmap = Bitmap.createBitmap(72, 24, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            paint.color = Color.WHITE
-            paint.alpha = 88
+            Icon.createWithBitmap(volumeBarBitmap(value, vertical)).also { volumeBarCache.put(key, it) }
+        }
+    }
+
+    private fun volumeBarBitmap(percent: Int, vertical: Boolean): Bitmap {
+        val value = percent.coerceIn(0, 100)
+        val bitmap = if (vertical) {
+            Bitmap.createBitmap(24, 72, Bitmap.Config.ARGB_8888)
+        } else {
+            Bitmap.createBitmap(72, 24, Bitmap.Config.ARGB_8888)
+        }
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = Color.WHITE
+        paint.alpha = 88
+        if (vertical) {
+            canvas.drawRoundRect(RectF(8f, 3f, 16f, 69f), 4f, 4f, paint)
+            val height = 66f * value / 100f
+            if (height > 0f) {
+                paint.alpha = 255
+                val radius = min(4f, height / 2f)
+                canvas.drawRoundRect(RectF(8f, 69f - height, 16f, 69f), radius, radius, paint)
+            }
+        } else {
             canvas.drawRoundRect(RectF(3f, 8f, 69f, 16f), 4f, 4f, paint)
-            val width = 66f * key / 100f
+            val width = 66f * value / 100f
             if (width > 0f) {
                 paint.alpha = 255
                 val radius = min(4f, width / 2f)
                 canvas.drawRoundRect(RectF(3f, 8f, 3f + width, 16f), radius, radius, paint)
             }
-            Icon.createWithBitmap(bitmap).also { volumeBarCache.put(key, it) }
+        }
+        return bitmap
+    }
+
+    private fun buildVolumePanel(
+        app: Context,
+        moduleContext: Context,
+        page: Int,
+        barStyle: String,
+        barPercent: Boolean,
+        ringerOptions: Boolean,
+        panelLayout: String,
+        panelStyle: String,
+        audioManager: AudioManager,
+    ): RemoteViews? {
+        val page = page.coerceIn(0, 2)
+        val stream = streamForPage(page)
+        val maxVolume = runCatching { audioManager.getStreamMaxVolume(stream) }.getOrDefault(0)
+        val minVolume = runCatching { audioManager.getStreamMinVolume(stream) }.getOrDefault(0)
+        if (maxVolume <= minVolume) return null
+        val volume = audioManager.getStreamVolume(stream).coerceIn(minVolume, maxVolume)
+        val percent = ((volume - minVolume).toFloat() / (maxVolume - minVolume) * 100f)
+            .roundToInt().coerceIn(0, 100)
+        val labels = listOf(
+            moduleContext.getString(R.string.volume_module_media),
+            moduleContext.getString(R.string.volume_module_ring),
+            moduleContext.getString(R.string.volume_module_notification),
+        )
+        val vertical = barStyle == "vertical"
+        val views = RemoteViews(moduleContext.packageName, R.layout.focus_volume_island_panel)
+        views.setTextViewText(R.id.volume_panel_title, moduleContext.getString(R.string.volume_panel_title))
+        views.setTextViewText(R.id.volume_panel_stream_label, labels[page])
+        views.setTextViewText(R.id.volume_panel_page_label, labels[page])
+        views.setTextViewText(R.id.volume_panel_tab_media, labels[0])
+        views.setTextViewText(R.id.volume_panel_tab_ring, labels[1])
+        views.setTextViewText(R.id.volume_panel_tab_notification, labels[2])
+        val tabs = panelLayout == "tabs"
+        views.setViewVisibility(R.id.volume_panel_tabs, if (tabs) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.volume_panel_pager, if (tabs) View.GONE else View.VISIBLE)
+        views.setTextViewText(
+            R.id.volume_panel_percent,
+            moduleContext.getString(R.string.volume_island_percent, percent),
+        )
+        views.setViewVisibility(
+            R.id.volume_panel_percent,
+            if (barPercent || !vertical) View.VISIBLE else View.GONE,
+        )
+        views.setViewVisibility(
+            R.id.volume_panel_bar_vertical,
+            if (vertical) View.VISIBLE else View.GONE,
+        )
+        views.setViewVisibility(
+            R.id.volume_panel_bar_horizontal,
+            if (vertical) View.GONE else View.VISIBLE,
+        )
+        val barBitmap = volumeBarBitmap(percent, vertical)
+        if (vertical) {
+            views.setImageViewBitmap(R.id.volume_panel_bar_vertical, barBitmap)
+        } else {
+            views.setImageViewBitmap(R.id.volume_panel_bar_horizontal, barBitmap)
+        }
+
+        val adjustBase = 0x56000 + stream * 2
+        views.setOnClickPendingIntent(
+            R.id.volume_panel_minus,
+            panelIntent(app, adjustBase, "adjust", stream = stream, delta = -1),
+        )
+        views.setOnClickPendingIntent(
+            R.id.volume_panel_plus,
+            panelIntent(app, adjustBase + 1, "adjust", stream = stream, delta = 1),
+        )
+        val tabIds = intArrayOf(
+            R.id.volume_panel_tab_media,
+            R.id.volume_panel_tab_ring,
+            R.id.volume_panel_tab_notification,
+        )
+        for (index in tabIds.indices) {
+            views.setOnClickPendingIntent(
+                tabIds[index],
+                panelIntent(app, 0x56100 + index, "page", page = index),
+            )
+            views.setTextColor(
+                tabIds[index],
+                if (index == page) Color.WHITE else Color.argb(166, 255, 255, 255),
+            )
+        }
+        val previous = (page + 2) % 3
+        val next = (page + 1) % 3
+        views.setOnClickPendingIntent(
+            R.id.volume_panel_page_prev,
+            panelIntent(app, 0x56110 + previous, "page", page = previous),
+        )
+        views.setOnClickPendingIntent(
+            R.id.volume_panel_page_next,
+            panelIntent(app, 0x56110 + next, "page", page = next),
+        )
+
+        views.setViewVisibility(
+            R.id.volume_panel_ringer,
+            if (ringerOptions) View.VISIBLE else View.GONE,
+        )
+        if (ringerOptions) {
+            views.setOnClickPendingIntent(
+                R.id.volume_panel_ring,
+                panelIntent(app, 0x56200, "ringer", ringer = 0),
+            )
+            views.setOnClickPendingIntent(
+                R.id.volume_panel_silent,
+                panelIntent(app, 0x56201, "ringer", ringer = 1),
+            )
+            views.setOnClickPendingIntent(
+                R.id.volume_panel_dnd,
+                panelIntent(app, 0x56202, "ringer", ringer = 2),
+            )
+        }
+        if (panelStyle == "system") {
+            views.setInt(R.id.volume_panel_root, "setBackgroundColor", Color.TRANSPARENT)
+        }
+        return views
+    }
+
+    private fun percentBadgeIcon(percent: Int): Icon {
+        val value = percent.coerceIn(0, 100)
+        return percentBadgeCache.get(value) ?: run {
+            val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = 18f
+            paint.isFakeBoldText = true
+            canvas.drawText("$value%", 24f, 31f, paint)
+            Icon.createWithBitmap(bitmap).also { percentBadgeCache.put(value, it) }
         }
     }
 

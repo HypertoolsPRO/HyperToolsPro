@@ -32,6 +32,36 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
         KEY_VOLUME_ISLAND_PRIORITY,
         VOLUME_PRIORITY_SYSTEM,
     )
+    val numberStyle = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_NUMBER, false)
+    val smallOutline = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_SMALL_OUTLINE, false)
+    val hideStock = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_HIDE_STOCK, false)
+    val stockLandscape = rememberBooleanPreference(
+        prefs,
+        KEY_VOLUME_ISLAND_STOCK_LANDSCAPE,
+        false,
+    )
+    val panel = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_PANEL, false)
+    val panelStyle = rememberStringPreference(
+        prefs,
+        KEY_VOLUME_ISLAND_PANEL_STYLE,
+        VOLUME_PANEL_STYLE_MODULE,
+    )
+    val panelLayout = rememberStringPreference(
+        prefs,
+        KEY_VOLUME_ISLAND_PANEL_LAYOUT,
+        VOLUME_PANEL_LAYOUT_PAGER,
+    )
+    val barStyle = rememberStringPreference(
+        prefs,
+        KEY_VOLUME_ISLAND_BAR_STYLE,
+        VOLUME_BAR_STYLE_VERTICAL,
+    )
+    val barPercent = rememberBooleanPreference(prefs, KEY_VOLUME_ISLAND_BAR_PERCENT, false)
+    val ringerOptions = rememberBooleanPreference(
+        prefs,
+        KEY_VOLUME_ISLAND_RINGER_OPTIONS,
+        true,
+    )
     val priorityValues = listOf(
         VOLUME_PRIORITY_SYSTEM,
         VOLUME_PRIORITY_LOW,
@@ -45,6 +75,21 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
         stringResource(R.string.island_priority_high),
         stringResource(R.string.island_priority_top),
         stringResource(R.string.island_priority_volume_max),
+    )
+    val panelStyleValues = listOf(VOLUME_PANEL_STYLE_MODULE, VOLUME_PANEL_STYLE_SYSTEM)
+    val panelStyleLabels = listOf(
+        stringResource(R.string.volume_module_style),
+        stringResource(R.string.volume_module_system_style),
+    )
+    val panelLayoutValues = listOf(VOLUME_PANEL_LAYOUT_PAGER, VOLUME_PANEL_LAYOUT_TABS)
+    val panelLayoutLabels = listOf(
+        stringResource(R.string.volume_module_pager),
+        stringResource(R.string.volume_module_tabs),
+    )
+    val barStyleValues = listOf(VOLUME_BAR_STYLE_VERTICAL, VOLUME_BAR_STYLE_HORIZONTAL)
+    val barStyleLabels = listOf(
+        stringResource(R.string.volume_module_bar_vertical),
+        stringResource(R.string.volume_module_bar_horizontal),
     )
 
     fun show(message: String) {
@@ -88,6 +133,134 @@ internal fun VolumeIslandPage(prefs: FlutterPrefsRepository, onBack: () -> Unit)
                         prefs.putString(KEY_VOLUME_ISLAND_PRIORITY, value)
                     },
                 )
+            }
+        }
+
+        if (enabled.value) {
+            item {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    PreferenceDropdown(
+                        title = stringResource(R.string.volume_island_value_style),
+                        summary = null,
+                        icon = null,
+                        items = listOf(
+                            stringResource(R.string.volume_island_bar),
+                            stringResource(R.string.volume_island_number),
+                        ),
+                        selectedIndex = if (numberStyle.value) 1 else 0,
+                        onSelectedIndexChange = { index ->
+                            val value = index == 1
+                            numberStyle.value = value
+                            prefs.putBoolean(KEY_VOLUME_ISLAND_NUMBER, value)
+                        },
+                    )
+                    PreferenceSwitch(
+                        title = stringResource(R.string.volume_island_small_outline),
+                        summary = null,
+                        icon = null,
+                        checked = smallOutline.value,
+                    ) { value ->
+                        smallOutline.value = value
+                        prefs.putBoolean(KEY_VOLUME_ISLAND_SMALL_OUTLINE, value)
+                    }
+                    PreferenceSwitch(
+                        title = stringResource(R.string.volume_island_hide_stock),
+                        summary = null,
+                        icon = null,
+                        checked = hideStock.value,
+                    ) { value ->
+                        hideStock.value = value
+                        prefs.putBoolean(KEY_VOLUME_ISLAND_HIDE_STOCK, value)
+                    }
+                    if (hideStock.value) {
+                        PreferenceSwitch(
+                            title = stringResource(R.string.volume_island_stock_landscape),
+                            summary = null,
+                            icon = null,
+                            checked = stockLandscape.value,
+                        ) { value ->
+                            stockLandscape.value = value
+                            prefs.putBoolean(KEY_VOLUME_ISLAND_STOCK_LANDSCAPE, value)
+                        }
+                    }
+                    PreferenceSwitch(
+                        title = stringResource(R.string.volume_island_panel),
+                        summary = null,
+                        icon = null,
+                        checked = panel.value,
+                    ) { value ->
+                        panel.value = value
+                        prefs.putBoolean(KEY_VOLUME_ISLAND_PANEL, value)
+                    }
+                    if (panel.value) {
+                        PreferenceDropdown(
+                            title = stringResource(R.string.volume_module_panel_style),
+                            summary = null,
+                            icon = null,
+                            items = panelStyleLabels,
+                            selectedIndex = panelStyleValues
+                                .indexOf(panelStyle.value)
+                                .coerceAtLeast(0),
+                            onSelectedIndexChange = { index ->
+                                val value = panelStyleValues.getOrElse(index) {
+                                    VOLUME_PANEL_STYLE_MODULE
+                                }
+                                panelStyle.value = value
+                                prefs.putString(KEY_VOLUME_ISLAND_PANEL_STYLE, value)
+                            },
+                        )
+                        PreferenceDropdown(
+                            title = stringResource(R.string.volume_module_panel_layout),
+                            summary = null,
+                            icon = null,
+                            items = panelLayoutLabels,
+                            selectedIndex = panelLayoutValues
+                                .indexOf(panelLayout.value)
+                                .coerceAtLeast(0),
+                            onSelectedIndexChange = { index ->
+                                val value = panelLayoutValues.getOrElse(index) {
+                                    VOLUME_PANEL_LAYOUT_PAGER
+                                }
+                                panelLayout.value = value
+                                prefs.putString(KEY_VOLUME_ISLAND_PANEL_LAYOUT, value)
+                            },
+                        )
+                        PreferenceDropdown(
+                            title = stringResource(R.string.volume_module_bar_style),
+                            summary = null,
+                            icon = null,
+                            items = barStyleLabels,
+                            selectedIndex = barStyleValues.indexOf(barStyle.value).coerceAtLeast(0),
+                            onSelectedIndexChange = { index ->
+                                val value = barStyleValues.getOrElse(index) {
+                                    VOLUME_BAR_STYLE_VERTICAL
+                                }
+                                barStyle.value = value
+                                prefs.putString(KEY_VOLUME_ISLAND_BAR_STYLE, value)
+                            },
+                        )
+                        if (barStyle.value != VOLUME_BAR_STYLE_HORIZONTAL) {
+                            PreferenceSwitch(
+                                title = stringResource(R.string.volume_module_bar_percent),
+                                summary = null,
+                                icon = null,
+                                checked = barPercent.value,
+                            ) { value ->
+                                barPercent.value = value
+                                prefs.putBoolean(KEY_VOLUME_ISLAND_BAR_PERCENT, value)
+                            }
+                        }
+                        PreferenceSwitch(
+                            title = stringResource(R.string.volume_island_ringer_options),
+                            summary = null,
+                            icon = null,
+                            checked = ringerOptions.value,
+                        ) { value ->
+                            ringerOptions.value = value
+                            prefs.putBoolean(KEY_VOLUME_ISLAND_RINGER_OPTIONS, value)
+                        }
+                    }
+                }
             }
         }
     }
